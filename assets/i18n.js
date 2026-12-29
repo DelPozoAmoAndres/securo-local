@@ -387,6 +387,7 @@
     'Sin posiciones sincronizadas todavía.': 'No positions synced yet.',
     'Total invertido': 'Total invested', 'Total vendido': 'Total sold', 'Diferencia': 'Difference',
     'Ganancia / pérdida realizada': 'Realized gain / loss', 'Ganancia / pérdida del mes': 'Gain / loss this month',
+    'Resultado del mes': 'Monthly result',
     'Últimos 30 días (Trade Republic)': 'Last 30 days (Trade Republic)', 'Ver detalle': 'View details', 'Vendido': 'Sold',
     'Dividendos e intereses': 'Dividends and interest', 'Variación de cartera': 'Portfolio change',
     'Pendiente de venta': 'Pending sale', 'Ninguna': 'None', 'orden(es)': 'order(s)', 'orden': 'order', 'órdenes': 'orders',

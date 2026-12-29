@@ -1117,17 +1117,15 @@
     }
     const perf = C.investmentMonthPerformance(state, invMonth);
     const signMoney = (v) => `${v > 0 ? '+' : ''}${fmtMoney(v)}`;
-    html += `<div class="card inv-month-card" role="button" tabindex="0" onclick="App.openInvestmentMonthModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.openInvestmentMonthModal();}">
+    html += `<div class="card inv-month-card" role="button" tabindex="0" aria-label="${I.tr('Ver detalle')}" onclick="App.openInvestmentMonthModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.openInvestmentMonthModal();}">
       <div class="inv-month-head">
-        <div class="hint">Balance del mes · ${C.esc(monthLabel(perf.month))}</div>
-        <span class="inv-month-more">${I.tr('Ver detalle')} ${icon('chevron')}</span>
+        <span class="inv-month-month">${C.esc(monthLabel(perf.month))}</span>
+        <span class="inv-month-more">${icon('chevron')}</span>
       </div>
       <div class="inv-month-main">
-        <span>${I.tr('Ganancia / pérdida del mes')}</span>
+        <span>${I.tr('Resultado del mes')}</span>
         <b style="color:${perf.result >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.result)}</b>
       </div>
-      <div class="hint" style="margin-top:5px">${I.tr('Invertido')} ${fmtMoney(perf.invested)} · ${I.tr('Vendido')} ${fmtMoney(perf.sold)}</div>
-      ${perf.pendingSellCount ? `<div class="hint" style="margin-top:2px">${I.tr('Pendiente de venta')}: <b>${fmtMoney(perf.pendingSellValue)}</b> · ${perf.pendingSellCount} ${I.tr(perf.pendingSellCount === 1 ? 'orden' : 'órdenes')}</div>` : ''}
     </div>`;
     if (positions.length) {
       html += `<div class="section-head">
