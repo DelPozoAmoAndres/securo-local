@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const C = window.SecuroCore;
+  const I = window.I18N || { getLang: () => 'es', setLang: () => 'es', tr: s => s, translateDom: () => {}, catName: c => (c ? c.name : ''), accountType: t => t, frequency: f => f, locale: () => 'es-ES' };
   const $ = (sel, el) => (el || document).querySelector(sel);
   const $$ = (sel, el) => Array.from((el || document).querySelectorAll(sel));
 
@@ -60,7 +61,7 @@
     const val = Number(n) || 0;
     const code = C.safeCurrency(cur, currency());
     try {
-      return new Intl.NumberFormat((state && state.settings.locale) || 'es-ES', {
+      return new Intl.NumberFormat(I.locale(), {
         style: 'currency', currency: code, minimumFractionDigits: 2, maximumFractionDigits: 2
       }).format(val);
     } catch (e) {
@@ -71,21 +72,21 @@
     if (!iso) return '';
     const d = new Date(iso + 'T12:00:00');
     if (isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined });
+    return d.toLocaleDateString(I.locale(), { day: 'numeric', month: 'short', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined });
   }
   function fmtDateLong(iso) {
     if (!iso) return '';
     const d = new Date(iso + 'T12:00:00');
     const today = C.todayISO();
-    if (iso === today) return 'Hoy';
+    if (iso === today) return I.tr('Hoy');
     const y = new Date(Date.now() - 86400000); const yIso = C.todayISO(y);
-    if (iso === yIso) return 'Ayer';
-    return d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+    if (iso === yIso) return I.tr('Ayer');
+    return d.toLocaleDateString(I.locale(), { weekday: 'short', day: 'numeric', month: 'short' });
   }
   function monthLabel(ym) {
     const [y, m] = String(ym).split('-').map(Number);
     const d = new Date(y, m - 1, 1);
-    const s = d.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+    const s = d.toLocaleDateString(I.locale(), { month: 'long', year: 'numeric' });
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
   function shiftMonth(ym, delta) {
@@ -95,8 +96,9 @@
   }
   function accName(id) { const a = state.accounts.find(x => x.id === id); return a ? a.name : '—'; }
   function catOf(id) {
-    return state.categories.find(c => c.id === id) ||
-      { id: 'none', name: 'Sin categoría', emoji: '📦', color: '#64748b', kind: 'expense' };
+    const c = state.categories.find(x => x.id === id) ||
+      { id: 'none', name: I.tr('Sin categoría'), emoji: '📦', color: '#64748b', kind: 'expense' };
+    return Object.assign({}, c, { name: I.catName(c) });
   }
   function txTitle(tx) {
     if (tx.type === 'transfer') return tx.payee || tx.note || 'Traspaso';
@@ -106,7 +108,7 @@
     if (tx.type === 'transfer') return `${accName(tx.accountId)} → ${accName(tx.toAccountId)}`;
     const cat = catOf(tx.categoryId);
     const parts = [];
-    if (tx.type === 'income' && cat.kind === 'expense') parts.push('Reembolso');
+    if (tx.type === 'income' && cat.kind === 'expense') parts.push(I.tr('Reembolso'));
     parts.push(cat.name);
     if (tx.payee && tx.note && tx.note !== tx.payee) parts.push(tx.note);
     parts.push(accName(tx.accountId));
@@ -118,7 +120,7 @@
   }
   function toast(msg, type) {
     const t = $('#toast');
-    t.textContent = msg;
+    t.textContent = typeof I.tr === 'function' ? I.tr(msg) : msg;
     t.className = 'show ' + (type || '');
     clearTimeout(toast._timer);
     toast._timer = setTimeout(() => { t.className = ''; }, 3200);
@@ -126,12 +128,13 @@
   function confirmDialog(title, text, okLabel, danger) {
     return new Promise(resolve => {
       window.__confirmResolve = (v) => { window.__confirmResolve = null; closeModal(); resolve(v); };
+      const tTitle = I.tr(title), tText = I.tr(text), tOk = I.tr(okLabel || 'Aceptar');
       openModal('confirm', `
-        <div class="sheet-head"><h2>${C.esc(title)}</h2></div>
-        <div class="card"><p style="font-size:14px;color:var(--muted);line-height:1.5">${C.esc(text)}</p>
+        <div class="sheet-head"><h2>${C.esc(tTitle)}</h2></div>
+        <div class="card"><p style="font-size:14px;color:var(--muted);line-height:1.5">${C.esc(tText)}</p>
           <div class="form-actions" style="margin-top:16px">
             <button class="btn" onclick="window.__confirmResolve(false)">Cancelar</button>
-            <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" onclick="window.__confirmResolve(true)">${C.esc(okLabel || 'Aceptar')}</button>
+            <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" onclick="window.__confirmResolve(true)">${C.esc(tOk)}</button>
           </div>
         </div>`);
     });
@@ -146,7 +149,12 @@
       ? (auth.first ? 'Introduce otra vez el mismo PIN de 6 dígitos.' : 'Elige un PIN de 6 dígitos para cifrar tus datos. Solo se guarda en este móvil.')
       : 'Introduce tu PIN para descifrar tus finanzas.';
     const dots = Array.from({ length: 6 }, (_, i) => `<div class="pin-dot ${i < auth.buffer.length ? 'on' : ''}"></div>`).join('');
+    const curLang = I.getLang();
     el.innerHTML = `
+      <div class="auth-lang" data-no-i18n>
+        <button type="button" class="${curLang === 'es' ? 'active' : ''}" onclick="App.setLanguage('es')">ES</button>
+        <button type="button" class="${curLang === 'en' ? 'active' : ''}" onclick="App.setLanguage('en')">EN</button>
+      </div>
       <div class="auth-top">
         <div class="auth-logo">🔒</div>
         <h1>Securo Local</h1>
@@ -163,8 +171,9 @@
           <button class="key ghost" onclick="App.pinBack()">⌫</button>
         </div>
         ${isSetup && !auth.first ? `<p class="auth-note">Si olvidas el PIN no podrás recuperar los datos salvo que tengas una copia de seguridad.</p>` : ''}
-        ${!isSetup && isSetup === false ? `<p class="auth-note">Datos cifrados AES-256-GCM en este dispositivo. Sin servidor ni nube.</p>` : ''}
+        ${!isSetup ? `<p class="auth-note">Datos cifrados AES-256-GCM en este dispositivo. Sin servidor ni nube.</p>` : ''}
       </div>`;
+    I.translateDom(el);
   }
   function refreshPinDots() {
     const dots = $('#pin-dots');
@@ -187,6 +196,8 @@
       auth.busy = true;
       try {
         const st = C.defaultState();
+        st.settings.language = I.getLang();
+        st.settings.locale = I.locale();
         const res = await C.createVault(pin, st);
         state = st; vaultKey = res.key;
         auth.buffer = ''; auth.first = '';
@@ -208,6 +219,8 @@
   }
   function enterApp() {
     unlocked = true;
+    const uiLang = I.getLang();
+    if (state.settings) { state.settings.language = uiLang; state.settings.locale = I.locale(); }
     $('#auth-screen').classList.add('hidden');
     $('#app-shell').classList.remove('hidden');
     $('#bottom-nav').classList.remove('hidden');
@@ -283,7 +296,8 @@
   let savePromise = Promise.resolve();
   function persist() {
     if (!state || !vaultKey) return savePromise;
-    savePromise = savePromise.then(() => C.writeVault(state, vaultKey)).catch(e => console.error(e));
+    const st = state, key = vaultKey;
+    savePromise = savePromise.then(() => C.writeVault(st, key)).catch(e => console.error(e));
     return savePromise;
   }
 
@@ -317,7 +331,6 @@
     }
     $('#topbar-sub').textContent = subtitle;
     $('#topbar-actions').innerHTML = `
-      <button class="icon-btn" aria-label="Hacer captura" onclick="App.captureScreenshot()">${icon('camera')}</button>
       <button class="icon-btn" aria-label="Bloquear" onclick="App.lock()">${icon('lock')}</button>`;
     $('#nav-inner').innerHTML = NAV.map(n => {
       const active = screen === n.id || (screen === 'daily' && n.id === 'budgets');
@@ -336,6 +349,7 @@
       : screen === 'goals' ? renderGoals()
       : screen === 'daily' ? renderDaily()
       : renderSettings();
+    I.translateDom(document.body);
   }
 
   // ---------- Inicio ----------
@@ -382,7 +396,7 @@
           <div class="row-icon">${icon('bank')}</div>
           <div class="row-main">
             <div class="row-title">Bancos conectados</div>
-            <div class="row-sub">${connections.length} conexión${connections.length === 1 ? '' : 'es'} · ${lastSync ? 'Última sync: ' + new Date(lastSync).toLocaleDateString('es-ES') : 'Sin sincronizar'}</div>
+            <div class="row-sub">${connections.length} conexión${connections.length === 1 ? '' : 'es'} · ${lastSync ? 'Última sync: ' + new Date(lastSync).toLocaleDateString(I.locale()) : 'Sin sincronizar'}</div>
           </div>
           <button class="btn btn-sm ${expired ? 'btn-danger' : 'btn-primary'}" onclick="App.syncAllBanks()">${expired ? 'Reconectar' : 'Sincronizar'}</button>
         </div>`;
@@ -552,7 +566,7 @@
   }
   function updateTxList() {
     const el = $('#tx-list');
-    if (el) el.innerHTML = renderTxListHtml();
+    if (el) { el.innerHTML = renderTxListHtml(); I.translateDom(el); }
   }
 
   // ---------- Presupuestos ----------
@@ -808,10 +822,10 @@
     const amount = C.parseAmount(($('#db-amount') || {}).value || '');
     const start = ($('#db-start') || {}).value || '';
     const end = ($('#db-end') || {}).value || '';
-    if (!(amount > 0) || !start || !end) { el.textContent = 'Introduce un presupuesto y un periodo para ver cuánto tocaría por día.'; return; }
-    if (end < start) { el.textContent = 'La fecha fin no puede ser anterior al inicio.'; return; }
+    if (!(amount > 0) || !start || !end) { el.textContent = I.tr('Introduce un presupuesto y un periodo para ver cuánto tocaría por día.'); return; }
+    if (end < start) { el.textContent = I.tr('La fecha fin no puede ser anterior al inicio.'); return; }
     const days = C.daysInclusive(start, end);
-    el.textContent = `${fmtMoney(amount)} en ${days} día${days === 1 ? '' : 's'} → unos ${fmtMoney(C.round2(amount / Math.max(1, days)))} por día.`;
+    el.textContent = I.tr(`${fmtMoney(amount)} en ${days} día${days === 1 ? '' : 's'} → unos ${fmtMoney(C.round2(amount / Math.max(1, days)))} por día.`);
   }
   async function saveDailyBudget(ev) {
     ev.preventDefault();
@@ -878,10 +892,11 @@
   function fmtMonthsText(months) {
     const total = Math.max(0, Math.round(Number(months) || 0));
     const y = Math.floor(total / 12), m = total % 12;
+    const isEn = I.getLang() === 'en';
     const parts = [];
-    if (y > 0) parts.push(`${y} año${y === 1 ? '' : 's'}`);
-    if (m > 0 || !parts.length) parts.push(`${m} mes${m === 1 ? '' : 'es'}`);
-    return parts.join(' y ');
+    if (y > 0) parts.push(isEn ? `${y} year${y === 1 ? '' : 's'}` : `${y} año${y === 1 ? '' : 's'}`);
+    if (m > 0 || !parts.length) parts.push(isEn ? `${m} month${m === 1 ? '' : 's'}` : `${m} mes${m === 1 ? '' : 'es'}`);
+    return parts.join(isEn ? ' and ' : ' y ');
   }
   function openMortgageCalc() {
     openModal('mortgageCalc', `
@@ -933,6 +948,7 @@
         <div class="bar"><span style="width:${Math.max(0, Math.min(100, 100 - interestPct))}%;background:var(--primary)"></span></div>
         <div class="hint" style="margin-top:6px">Los intereses son el ${interestPct.toFixed(1).replace('.', ',')} % de lo que pagarás al banco. Coste total de la compra (precio + gastos): ${fmtMoney(r.totalPurchaseCost)}.</div>
       </div>`;
+    I.translateDom(box);
   }
   function openSavingsCalc() {
     openModal('savingsCalc', `
@@ -1000,6 +1016,7 @@
       </div>`;
     }
     box.innerHTML = html;
+    I.translateDom(box);
   }
 
   // ---------- Ajustes ----------
@@ -1024,7 +1041,7 @@
       html += `<div class="card">
         <div style="display:flex;align-items:center;gap:12px">
           <div class="row-icon" style="background:#e7f6f1">${icon('bank')}</div>
-          <div class="row-main"><div class="row-title">Enable Banking configurado</div><div class="row-sub">App ID: ${C.esc(String(b.appId).slice(0, 8))}…· clave privada cifrada en este móvil</div></div>
+          <div class="row-main"><div class="row-title">Enable Banking configurado</div><div class="row-sub"><span data-no-i18n>App ID:</span> ${C.esc(String(b.appId).slice(0, 8))}…· ${I.tr('clave privada cifrada en este móvil')}</div></div>
         </div>
         <div class="inline-actions">
           <button class="btn btn-sm" onclick="App.openBankConfig()">Editar credenciales</button>
@@ -1038,7 +1055,7 @@
           html += `<div class="card bank-card" style="margin-top:10px">
             <div class="bank-head">
               <div><div class="bank-name">${C.esc(conn.aspspName || conn.bankName || 'Banco')}</div>
-                <div class="bank-meta">${linked.length} cuenta${linked.length === 1 ? '' : 's'} vinculada${linked.length === 1 ? '' : 's'} · ${conn.lastSyncAt ? 'Última sync: ' + new Date(conn.lastSyncAt).toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Pendiente de primera sincronización'}</div>
+                <div class="bank-meta">${linked.length} cuenta${linked.length === 1 ? '' : 's'} vinculada${linked.length === 1 ? '' : 's'} · ${conn.lastSyncAt ? 'Última sync: ' + new Date(conn.lastSyncAt).toLocaleString(I.locale(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Pendiente de primera sincronización'}</div>
                 ${conn.validUntil ? `<div class="bank-meta">Consentimiento hasta: ${C.esc(String(conn.validUntil).slice(0, 10))}</div>` : ''}
               </div>
               <span class="badge ${expired ? 'red' : 'green'}">${expired ? 'Caducada' : 'Activa'}</span>
@@ -1065,7 +1082,7 @@
       const bal = C.computeAccountBalance(state, a);
       html += `<button class="row-item" onclick="App.openAccountModal('${a.id}')">
         <div class="row-icon">${a.bank ? icon('bank') : (a.type === 'savings' ? '🐖' : a.type === 'credit_card' ? '💳' : a.type === 'cash' ? '💵' : a.type === 'investment' ? '📈' : '🏦')}</div>
-        <div class="row-main"><div class="row-title">${C.esc(a.name)} ${a.bank ? `<span class="badge green">Banco</span>` : ''}</div><div class="row-sub">${C.esc(C.ACCOUNT_TYPES[a.type] || a.type)}${a.bank && a.bank.mask ? ' · ' + C.esc(a.bank.mask) : ''}</div></div>
+        <div class="row-main"><div class="row-title">${C.esc(a.name)} ${a.bank ? `<span class="badge green">Banco</span>` : ''}</div><div class="row-sub">${C.esc(I.accountType(a.type))}${a.bank && a.bank.mask ? ' · ' + C.esc(a.bank.mask) : ''}</div></div>
         <b style="font-size:13.5px">${fmtMoney(bal, a.currency)}</b>
       </button>`;
     });
@@ -1076,7 +1093,7 @@
     state.categories.forEach(c => {
       html += `<button class="row-item" onclick="App.openCategoryModal('${c.id}')">
         <div class="row-icon" style="background:${C.esc(c.color)}22">${c.emoji}</div>
-        <div class="row-main"><div class="row-title">${C.esc(c.name)}</div><div class="row-sub">${c.kind === 'income' ? 'Ingreso' : 'Gasto'}</div></div>
+        <div class="row-main"><div class="row-title">${C.esc(I.catName(c))}</div><div class="row-sub">${c.kind === 'income' ? 'Ingreso' : 'Gasto'}</div></div>
         <span class="row-chevron">${icon('chevron')}</span>
       </button>`;
     });
@@ -1088,7 +1105,7 @@
     state.recurring.forEach(r => {
       html += `<button class="row-item" onclick="App.openRecurringModal('${r.id}')">
         <div class="row-icon">${r.type === 'income' ? '💰' : '🔁'}</div>
-        <div class="row-main"><div class="row-title">${C.esc(r.description || 'Recurrente')} ${r.active ? '' : '<span class="badge gray">Pausado</span>'}</div><div class="row-sub">${C.FREQUENCIES[r.frequency] || 'Mensual'} · próximo ${fmtDate(r.nextDate)} · ${C.esc(accName(r.accountId))}</div></div>
+        <div class="row-main"><div class="row-title">${C.esc(r.description || 'Recurrente')} ${r.active ? '' : '<span class="badge gray">Pausado</span>'}</div><div class="row-sub">${C.esc(I.frequency(r.frequency || 'monthly'))} · próximo ${fmtDate(r.nextDate)} · ${C.esc(accName(r.accountId))}</div></div>
         <b style="font-size:13px" class="${r.type === 'income' ? 'income-text' : 'expense-text'}">${fmtMoney(r.amount)}</b>
       </button>`;
     });
@@ -1118,8 +1135,19 @@
         <button class="btn btn-sm" onclick="App.openRestore()">${icon('refresh')} Restaurar copia</button>
       </div>
       <p class="hint" style="margin-top:10px">La copia de seguridad se cifra con la contraseña que elijas. El CSV se exporta en claro: guárdalo con cuidado.</p>
-      ${state.meta && state.meta.lastBackup ? `<p class="hint" style="margin-top:4px">Última copia: ${C.esc(new Date(state.meta.lastBackup).toLocaleString('es-ES'))}</p>` : ''}
+      ${state.meta && state.meta.lastBackup ? `<p class="hint" style="margin-top:4px">Última copia: ${C.esc(new Date(state.meta.lastBackup).toLocaleString(I.locale()))}</p>` : ''}
     </div></div>`;
+
+    // Idioma
+    {
+      const curLang = I.getLang();
+      html += `<div class="settings-group"><h3>Idioma</h3><div class="card">
+        <div class="seg" data-no-i18n>
+          <button type="button" class="${curLang === 'es' ? 'active' : ''}" onclick="App.setLanguage('es')">Español</button>
+          <button type="button" class="${curLang === 'en' ? 'active' : ''}" onclick="App.setLanguage('en')">English</button>
+        </div>
+      </div></div>`;
+    }
 
     // Calculadoras
     html += `<div class="settings-group"><h3>Calculadoras</h3><div class="card" style="padding:6px 14px">
@@ -1141,7 +1169,7 @@
         <button class="btn btn-sm" onclick="App.openChangePin()">${icon('lock')} Cambiar PIN</button>
         <button class="btn btn-sm" onclick="App.lock()">${icon('lock')} Bloquear ahora</button>
       </div>
-      <p class="hint" style="margin-top:10px">Tus datos se guardan cifrados con AES-256-GCM y una clave derivada de tu PIN (PBKDF2-SHA256, ${C.KDF_ITERATIONS.toLocaleString('es-ES')} iteraciones). La app bloquea capturas de pantalla, no permite copias de seguridad de Android y se bloquea sola tras 2 minutos en segundo plano. No hay servidor propio ni cuentas en la nube.</p>
+      <p class="hint" style="margin-top:10px">${I.tr('Tus datos se guardan cifrados con AES-256-GCM y una clave derivada de tu PIN (PBKDF2-SHA256, 250.000 iteraciones). No permite copias de seguridad de Android y se bloquea sola tras 2 minutos en segundo plano. No hay servidor propio ni cuentas en la nube.')}</p>
     </div></div>`;
 
     // Acerca de
@@ -1160,6 +1188,7 @@
   function openModal(type, html) {
     modalType = type;
     $('#modal-root').innerHTML = `<div class="modal-backdrop" onclick="if(event.target===this)App.closeModal()"><div class="sheet"><div class="sheet-grip"></div>${html}</div></div>`;
+    I.translateDom($('#modal-root'));
   }
   function closeModal() {
     $('#modal-root').innerHTML = '';
@@ -1179,7 +1208,7 @@
     return C.activeAccounts(state).map(a => ({ value: a.id, label: a.name }));
   }
   function categoryOptions(kind) {
-    return state.categories.filter(c => c.kind === (kind || 'expense')).map(c => ({ value: c.id, label: `${c.emoji} ${c.name}` }));
+    return state.categories.filter(c => c.kind === (kind || 'expense')).map(c => ({ value: c.id, label: `${c.emoji} ${I.catName(c)}` }));
   }
 
   // ---------- Modal: movimiento ----------
@@ -1261,7 +1290,7 @@
     if (d.type === 'transfer') return '<p class="hint">Los traspasos entre cuentas propias no llevan categoría.</p>';
     const cats = d.type === 'income' ? state.categories : state.categories.filter(c => c.kind === 'expense');
     return cats.map(c =>
-      `<button type="button" class="cat-opt ${d.categoryId === c.id ? 'active' : ''}" onclick="App.txSelectCat('${c.id}')"><span class="emoji">${c.emoji}</span><span class="nm">${C.esc(c.name)}</span></button>`
+      `<button type="button" class="cat-opt ${d.categoryId === c.id ? 'active' : ''}" onclick="App.txSelectCat('${c.id}')"><span class="emoji">${c.emoji}</span><span class="nm">${C.esc(I.catName(c))}</span></button>`
     ).join('');
   }
   function updateTxCatHint() {
@@ -1269,7 +1298,7 @@
     if (!el) return;
     const d = App._txDraft;
     el.textContent = d.type === 'income'
-      ? 'Si eliges una categoría de gasto (p. ej. Alimentación), este ingreso se restará de ese gasto y de los gastos del mes (Bizum/reembolso).'
+      ? I.tr('Si eliges una categoría de gasto (p. ej. Alimentación), este ingreso se restará de ese gasto y de los gastos del mes (Bizum/reembolso).')
       : '';
   }
   function txReadFields() {
@@ -1364,8 +1393,9 @@
     const total = C.groupAmountFor(sel);
     const sum = $('#tx-group-summary');
     if (sum) sum.textContent = sel.length < 2
-      ? `${sel.length} seleccionado${sel.length === 1 ? '' : 's'} · ${txEdit ? 'elige al menos otro movimiento' : 'elige al menos 2'}`
-      : `${sel.length} movimientos asociados · importe ${fmtMoney(total)}`;
+      ? I.tr(`${sel.length} seleccionado${sel.length === 1 ? '' : 's'} · ${txEdit ? 'elige al menos otro movimiento' : 'elige al menos 2'}`)
+      : I.tr(`${sel.length} movimientos asociados · importe ${fmtMoney(total)}`);
+    I.translateDom(wrap);
   }
   function toggleGroupPick(id) {
     const d = App._txDraft;
@@ -1532,8 +1562,9 @@
     const total = C.groupAmountFor(sel);
     const sum = $('#grp-summary');
     if (sum) sum.textContent = sel.length < 2
-      ? `${sel.length} seleccionado${sel.length === 1 ? '' : 's'} · elige al menos 2`
-      : `${sel.length} movimientos asociados · importe ${fmtMoney(total)}`;
+      ? I.tr(`${sel.length} seleccionado${sel.length === 1 ? '' : 's'} · elige al menos 2`)
+      : I.tr(`${sel.length} movimientos asociados · importe ${fmtMoney(total)}`);
+    I.translateDom(wrap);
   }
   function toggleGroupEditPick(id) {
     if (!groupEdit) return;
@@ -1587,12 +1618,12 @@
     if (id && !a) return;
     const bankLinked = !!(a && a.bank);
     const presetType = a ? a.type : (accCashFlow ? 'cash' : 'checking');
-    const presetName = a ? a.name : (accCashFlow ? 'Efectivo' : '');
+    const presetName = a ? a.name : (accCashFlow ? I.tr('Efectivo') : '');
     openModal('account', `
       <div class="sheet-head"><h2>${a ? 'Editar cuenta' : (accCashFlow ? 'Cuenta de efectivo' : 'Nueva cuenta')}</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.saveAccount(event)">
         ${field('Nombre', `<input class="input" id="acc-name" required value="${C.esc(presetName)}" placeholder="Ej. Cuenta nómina">`)}
-        ${field('Tipo', selectHtml('acc-type', Object.keys(C.ACCOUNT_TYPES).map(k => ({ value: k, label: C.ACCOUNT_TYPES[k] })), presetType, bankLinked ? 'disabled' : ''))}
+        ${field('Tipo', selectHtml('acc-type', Object.keys(C.ACCOUNT_TYPES).map(k => ({ value: k, label: I.accountType(k) })), presetType, bankLinked ? 'disabled' : ''))}
         ${field('Saldo inicial', `<input class="input" id="acc-init" type="text" inputmode="decimal" value="${C.esc(a ? String(a.initialBalance || 0) : '0')}" ${bankLinked ? 'disabled' : ''}>`)}
         ${bankLinked ? `<div class="hint-box" style="margin-bottom:14px">Cuenta vinculada a ${C.esc((state.bank.connections.find(c => c.id === a.bank.connectionId) || {}).aspspName || 'tu banco')}${a.bank.mask ? ' · ' + C.esc(a.bank.mask) : ''}. El saldo se actualiza con cada sincronización.</div>` : ''}
         <div class="form-actions">
@@ -1663,7 +1694,7 @@
     openModal('category', `
       <div class="sheet-head"><h2>${c ? 'Editar categoría' : 'Nueva categoría'}</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.saveCategory(event)">
-        ${field('Nombre', `<input class="input" id="cat-name" required value="${C.esc(c ? c.name : '')}" placeholder="Ej. Mascotas">`)}
+        ${field('Nombre', `<input class="input" id="cat-name" required value="${C.esc(c ? I.catName(c) : '')}" placeholder="Ej. Mascotas">`)}
         ${field('Tipo', selectHtml('cat-kind', [{ value: 'expense', label: 'Gasto' }, { value: 'income', label: 'Ingreso' }], c ? c.kind : 'expense'))}
         <div class="field"><label>Icono</label><div id="cat-emoji-grid" class="cat-grid">${emojis.map(e => `<button type="button" class="cat-opt ${((c && c.emoji) || '📦') === e ? 'active' : ''}" onclick="App.pickEmoji('${e}')"><span class="emoji">${e}</span></button>`).join('')}</div></div>
         <input type="hidden" id="cat-emoji" value="${C.esc((c && c.emoji) || '📦')}">
@@ -1713,7 +1744,7 @@
   function openBudgetModal(id) {
     budgetEdit = id || null;
     const b = id ? state.budgets.find(x => x.id === id) : null;
-    const cats = state.categories.filter(c => c.kind === 'expense').map(c => ({ value: c.id, label: `${c.emoji} ${c.name}` }));
+    const cats = state.categories.filter(c => c.kind === 'expense').map(c => ({ value: c.id, label: `${c.emoji} ${I.catName(c)}` }));
     openModal('budget', `
       <div class="sheet-head"><h2>${b ? 'Editar presupuesto' : 'Nuevo presupuesto'}</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.saveBudget(event)">
@@ -1831,7 +1862,7 @@
         </div>
         <div class="grid2">
           ${field('Cuenta', selectHtml('rec-account', accs, r ? r.accountId : accs[0].value))}
-          ${field('Frecuencia', selectHtml('rec-freq', Object.keys(C.FREQUENCIES).map(k => ({ value: k, label: C.FREQUENCIES[k] })), r ? r.frequency : 'monthly'))}
+          ${field('Frecuencia', selectHtml('rec-freq', Object.keys(C.FREQUENCIES).map(k => ({ value: k, label: I.frequency(k) })), r ? r.frequency : 'monthly'))}
         </div>
         ${field('Categoría', selectHtml('rec-cat', categoryOptions(r ? r.type : 'expense'), r ? r.categoryId : ''))}
         <div class="grid2">
@@ -2306,7 +2337,7 @@
         <p class="hint" style="margin-top:8px">Esto puede tardar unos segundos según el banco.</p>
       </div>`);
   }
-  function setSyncText(t) { const el = $('#sync-text'); if (el) el.textContent = t; }
+  function setSyncText(t) { const el = $('#sync-text'); if (el) el.textContent = I.tr(t); }
   async function runSync(conn, initialDays) {
     showSyncModal('Preparando sincronización…');
     try {
@@ -2421,6 +2452,23 @@
     openCashExpense();
   };
 
+  // ---------- idioma ----------
+  function setLanguage(lang) {
+    const l = I.setLang(lang);
+    if (state) {
+      if (!state.settings) state.settings = {};
+      state.settings.language = l;
+      state.settings.locale = I.locale();
+      persist();
+    }
+    if (!unlocked) {
+      renderAuth();
+    } else {
+      renderApp();
+      toast('Idioma cambiado');
+    }
+  }
+
   // ---------- eventos externos ----------
   window.__bankCallback = function (url) {
     if (!unlocked) {
@@ -2458,7 +2506,7 @@
     captureScreenshot, confirmScreenshot, openLastScreenshot,
     openDailyBudgetModal, updateDailyPreview, saveDailyBudget, deleteDailyBudget,
     dailyAddExpense, openDailyRecalcModal, recalcDailyBudget, openCashExpense,
-    openMortgageCalc, calcMortgage, openSavingsCalc, calcSavings
+    openMortgageCalc, calcMortgage, openSavingsCalc, calcSavings, setLanguage
   };
   window.App = App;
   // alias para los botones con onclick="App.closeModal()"

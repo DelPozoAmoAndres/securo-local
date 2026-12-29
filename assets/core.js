@@ -221,7 +221,7 @@
   function defaultState() {
     return {
       version: 1,
-      settings: { currency: 'EUR', locale: 'es-ES', name: '', createdAt: new Date().toISOString() },
+      settings: { currency: 'EUR', locale: 'es-ES', language: 'es', name: '', createdAt: new Date().toISOString() },
       accounts: [], categories: defaultCategories(), transactions: [], budgets: [], goals: [],
       recurring: [], rules: [],
       dailyBudget: null,
@@ -252,6 +252,7 @@
     out.meta = out.meta || {};
     // Repara monedas ausentes o marcadores ISO como "XXX" que algunos bancos devuelven.
     out.settings.currency = safeCurrency(out.settings.currency, 'EUR');
+    out.settings.language = out.settings.language === 'en' ? 'en' : 'es';
     for (const a of out.accounts) a.currency = safeCurrency(a.currency, out.settings.currency);
     for (const tx of out.transactions) {
       const acc = out.accounts.find(a => a.id === tx.accountId);

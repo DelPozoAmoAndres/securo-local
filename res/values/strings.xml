@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">Securo Local</string>
     <string name="widget_cash_description">Añade un gasto en efectivo rápidamente</string>
+    <string name="widget_label">Securo · Gasto en efectivo</string>
+    <string name="widget_cash_title">Efectivo</string>
+    <string name="widget_cash_subtitle">Toca para añadir</string>
 </resources>

@@ -7,7 +7,7 @@
     android:gravity="center"
     android:background="@drawable/widget_bg"
     android:padding="4dp"
-    android:contentDescription="Añadir gasto en efectivo">
+    android:contentDescription="@string/widget_cash_title">
 
     <TextView
         android:layout_width="wrap_content"
@@ -22,7 +22,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="EFECTIVO"
+        android:text="@string/widget_cash_title"
         android:textColor="#D1FAE5"
         android:textSize="7sp"
         android:letterSpacing="0.08"
