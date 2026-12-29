@@ -1075,21 +1075,35 @@
       state.investments = { positions: newPositions, lastSyncAt: new Date().toISOString(), source: 'trade_republic' };
       summary.positions = newPositions.length;
 
-      progress('Descargando movimientos…');
+      const prevSyncMs = tr.lastSyncAt ? new Date(tr.lastSyncAt).getTime() : 0;
+      const incremental = prevSyncMs > 0 && isFinite(prevSyncMs);
+      // Margen de 2 días por si el banco contabiliza o cambia algún movimiento tarde.
+      const cutoffMs = incremental ? prevSyncMs - 2 * 86400000 : 0;
+      progress(incremental ? 'Descargando movimientos nuevos…' : 'Descargando movimientos…');
       const events = [];
       let after = null;
+      let pagesFetched = 0;
       const seenCursors = new Set();
       for (let page = 0; page < 300; page++) {
         const data = await trRead(ws, 'timelineTransactions', after ? { after } : null, 30000);
-        const items = data && Array.isArray(data.items) ? data.items : [];
-        if (!Array.isArray(data && data.items)) throw new Error('Trade Republic envió una página de movimientos ilegible');
-        for (const it of items) events.push(it);
+        if (!data || !Array.isArray(data.items)) throw new Error('Trade Republic envió una página de movimientos ilegible');
+        const items = data.items;
+        pagesFetched++;
+        let oldestMs = null;
+        for (const it of items) {
+          events.push(it);
+          const ts = it && it.timestamp ? new Date(it.timestamp).getTime() : NaN;
+          if (isFinite(ts) && (oldestMs == null || ts < oldestMs)) oldestMs = ts;
+        }
+        // El timeline viene de más reciente a más antiguo: si ya hemos pasado el corte, paramos.
+        if (incremental && oldestMs != null && oldestMs < cutoffMs) break;
         const next = data && data.cursors && data.cursors.after;
         if (!next || seenCursors.has(next)) break;
         seenCursors.add(next);
         after = next;
-        if (page % 5 === 4) progress(`Descargando movimientos… (${events.length})`);
+        if (page % 5 === 4) progress(incremental ? `Descargando movimientos nuevos… (${events.length})` : `Descargando movimientos… (${events.length})`);
       }
+      logLine('info', `TR timeline ${incremental ? 'incremental' : 'completo'}: ${pagesFetched} página(s), ${events.length} evento(s) recibidos`);
       const existingExt = collectExternalIds(state);
       for (const ev of events) {
         const mapped = mapTrTimelineItem(state, ev, account.currency);
