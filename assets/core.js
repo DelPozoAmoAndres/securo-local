@@ -712,8 +712,24 @@
     const deadline = Date.now() + ((opts && opts.waitSeconds) || 55) * 1000;
     if (opts && opts.onStatus) opts.onStatus('Esperando confirmación en la app de Trade Republic…');
     while (true) {
-      const process = await trRequest(state, 'GET', `/api/v2/auth/web/login/processes/${encodeURIComponent(processId)}`, { headers });
-      if (!process.ok) throw new Error(trLoginError(process));
+      let process;
+      try {
+        process = await trRequest(state, 'GET', `/api/v2/auth/web/login/processes/${encodeURIComponent(processId)}`, { headers });
+      } catch (e) {
+        // El polling es idempotente: un fallo puntual de red/DNS no debe abortar el login.
+        logLine('warn', 'TR polling sin red, reintentando: ' + (e && e.message ? e.message : e));
+        if (Date.now() >= deadline) throw new Error('No se pudo comprobar la confirmación en Trade Republic: ' + (e && e.message ? e.message : e));
+        await sleepMs(2500);
+        continue;
+      }
+      if (!process.ok) {
+        if ((process.status === 429 || process.status >= 500) && Date.now() < deadline) {
+          logLine('warn', `TR polling HTTP ${process.status}, reintentando`);
+          await sleepMs(2500);
+          continue;
+        }
+        throw new Error(trLoginError(process));
+      }
       const body = process.body || {};
       if (body.requiredAction === 'AUTHENTICATOR_VERIFICATION') throw new Error('Esta cuenta usa código de autenticador; solo se admite confirmación en la app de Trade Republic');
       const status = body.status;
