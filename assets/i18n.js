@@ -389,6 +389,10 @@
     'aportado neto': 'net contributed', 'retirado neto': 'net withdrawn',
     'Diferencia = invertido − vendido. Positivo: dinero aportado a inversiones este mes; negativo: dinero retirado.': 'Difference = invested − sold. Positive: money contributed to investments this month; negative: money withdrawn.',
     'Peso en cartera': 'Portfolio weight',
+    'Ventas': 'Sales', 'Sin movimientos de inversión en este mes.': 'No investment transactions this month.',
+    'No hay movimientos con este filtro.': 'No transactions match this filter.',
+    'Se incluirá este movimiento en el grupo:': 'This transaction will be included in the group:',
+    'de ': 'of ',
     // Países
     'España': 'Spain', 'Portugal': 'Portugal', 'Francia': 'France', 'Alemania': 'Germany', 'Italia': 'Italy',
     'Países Bajos': 'Netherlands', 'Bélgica': 'Belgium', 'Irlanda': 'Ireland', 'Austria': 'Austria',
@@ -418,7 +422,7 @@
     'La fecha fin no puede ser anterior al inicio': 'The end date cannot be before the start date',
     // Categorías integradas (por si aparecen como texto suelto)
     'Alimentación': 'Food', 'Transporte': 'Transport', 'Vivienda': 'Housing', 'Suministros': 'Utilities',
-    'Restaurantes': 'Restaurants', 'Compras': 'Shopping', 'Salud': 'Health', 'Ocio': 'Leisure',
+    'Restaurantes': 'Restaurants', 'Compras': 'Purchases', 'Salud': 'Health', 'Ocio': 'Leisure',
     'Suscripciones': 'Subscriptions', 'Educación': 'Education', 'Viajes': 'Travel', 'Nómina': 'Salary',
     'Inversiones': 'Investments', 'Cuenta corriente': 'Checking account', 'Ahorro': 'Savings',
     'Tarjeta de crédito': 'Credit card', 'Inversión': 'Invest', 'Inversiones': 'Investments', 'Mensual': 'Monthly', 'Semanal': 'Weekly', 'Anual': 'Yearly'
@@ -497,6 +501,11 @@
     [/^(.+) libres$/, '$1 left'],
     [/ libres\b/g, ' left'],
     [/próximo /g, 'next '],
+    [/^(\d+) días?\b/g, '$1 days'],
+    [/^de (.+)$/, 'of $1'],
+    [/Datos de Trade Republic · última sync: /g, 'Trade Republic data · last sync: '],
+    [/^Cuenta: (.+) · (\d+) posición(?:es)? · cartera (.+)$/, 'Account: $1 · $2 position(s) · portfolio $3'],
+    [/^Se incluirá este movimiento en el grupo:/g, 'This transaction will be included in the group:'],
     [/Flujo neto del mes · /g, 'Net cash flow this month · '],
     [/Balance del mes · /g, 'Monthly balance · '],
     [/Tope diario = restante ÷ días que quedan/g, 'Daily cap = remaining ÷ days left'],

@@ -18,6 +18,7 @@
     month: C.todayISO().slice(0, 7),
     budgetMonth: C.todayISO().slice(0, 7),
     search: '', filter: 'all', accountFilter: '',
+    invMonth: C.todayISO().slice(0, 7), invFilter: 'all',
     expandedGroups: new Set(),
     mathInitial: null
   };
@@ -1083,8 +1084,11 @@
     const inv = C.summarizeInvestments(state);
     const tr = state.tradeRepublic || {};
     const configured = !!(tr.phone && tr.pin);
-    const invTxs = C.investmentTransactions(state);
-    if (!inv.positions.length && !invTxs.length) {
+    const allInvTxs = C.investmentTransactions(state);
+    const invMonth = ui.invMonth || C.todayISO().slice(0, 7);
+    const monthInvTxs = allInvTxs.filter(t => C.monthOf(t.date) === invMonth);
+    const invTxs = ui.invFilter === 'all' ? monthInvTxs : monthInvTxs.filter(t => C.investmentTxKind(state, t) === ui.invFilter);
+    if (!inv.positions.length && !allInvTxs.length) {
       return `<div class="card" style="text-align:center;padding:24px 18px">
         <div style="font-size:40px;margin-bottom:6px">📈</div>
         <h2 style="font-size:18px">Inversiones</h2>
@@ -1111,7 +1115,7 @@
         <button class="btn btn-sm btn-primary" onclick="${configured ? 'App.syncTradeRepublic()' : 'App.openTrConfigModal()'}">${configured ? 'Sincronizar Trade Republic' : 'Configurar Trade Republic'}</button>
       </div>`;
     }
-    const mInv = C.investmentMonthSummary(state, C.todayISO().slice(0, 7));
+    const mInv = C.investmentMonthSummary(state, invMonth);
     const netInv = mInv.netInvested;
     html += `<div class="card" style="margin-top:12px;padding:13px 16px">
       <div class="hint" style="margin-bottom:8px">Balance del mes · ${C.esc(monthLabel(mInv.month))}</div>
@@ -1160,13 +1164,30 @@
     html += `<div class="section-head">
       <h2>Movimientos de inversión <span class="hint" style="font-weight:500">· ${invTxs.length}</span></h2>
     </div>`;
+    html += `<div class="month-nav">
+      <button class="icon-btn" onclick="App.shiftInvMonth(-1)">${icon('back')}</button>
+      <b>${monthLabel(invMonth)}</b>
+      <button class="icon-btn" onclick="App.shiftInvMonth(1)">${icon('chevron')}</button>
+    </div>`;
+    html += `<div class="chip-row">
+      ${[['all', 'Todos'], ['interest', 'Intereses'], ['purchase', 'Compras'], ['sale', 'Ventas']].map(([k, l]) =>
+        `<button class="chip ${ui.invFilter === k ? 'active' : ''}" onclick="App.setInvFilter('${k}')">${l}</button>`).join('')}
+    </div>`;
     if (!invTxs.length) {
-      html += `<div class="card empty">Sin movimientos de inversión todavía.</div>`;
+      html += `<div class="card empty">${allInvTxs.length ? 'No hay movimientos con este filtro.' : 'Sin movimientos de inversión todavía.'}</div>`;
     } else {
       html += renderGroupedTxHtml(invTxs);
     }
     html += `<div class="hint" style="text-align:center;margin-top:12px">Datos de Trade Republic${tr.lastSyncAt ? ' · última sync: ' + C.esc(new Date(tr.lastSyncAt).toLocaleString(I.locale())) : ''}</div>`;
     return html;
+  }
+  function shiftInvMonth(d) {
+    ui.invMonth = shiftMonth(ui.invMonth || C.todayISO().slice(0, 7), d);
+    renderApp();
+  }
+  function setInvFilter(f) {
+    ui.invFilter = f;
+    renderApp();
   }
   function openTrConfigModal() {
     const tr = state.tradeRepublic || {};
@@ -2783,7 +2804,8 @@
     openDailyBudgetModal, updateDailyPreview, saveDailyBudget, deleteDailyBudget,
     dailyAddExpense, openCashExpense,
     openMortgageCalc, calcMortgage, openSavingsCalc, calcSavings, setLanguage,
-    openTrConfigModal, saveTrConfig, syncTradeRepublic, disconnectTr, openLog, copyLog, clearLog
+    openTrConfigModal, saveTrConfig, syncTradeRepublic, disconnectTr, openLog, copyLog, clearLog,
+    shiftInvMonth, setInvFilter
   };
   window.App = App;
   // alias para los botones con onclick="App.closeModal()"

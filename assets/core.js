@@ -424,13 +424,17 @@
   ];
   function ruleMatches(r, description, payee) {
     if (!r || !r.value || !r.categoryId) return false;
-    // "Descripción" busca en la nota/descripción y también en el beneficiario/concepto.
-    const base = r.field === 'payee' ? (payee || '') : `${description || ''} ${payee || ''}`;
-    const hay = normText(base);
-    if (!hay.trim()) return false;
-    const needle = normText(r.value);
+    const needle = normText(r.value).trim();
     if (!needle) return false;
-    return r.match === 'equals' ? hay.trim() === needle : hay.includes(needle);
+    const test = (raw) => {
+      const hay = normText(raw || '').trim();
+      if (!hay) return false;
+      return r.match === 'equals' ? hay === needle : hay.includes(needle);
+    };
+    if (r.field === 'payee') return test(payee);
+    // "Descripción" busca en la descripción/nota y también en el beneficiario/concepto,
+    // pero comparando cada campo por separado (así "es igual a" funciona con ambos).
+    return test(description) || test(payee);
   }
   function investCategoryForType(state, catId, txType) {
     if (catId !== 'cat_investment' && catId !== 'cat_investment_expense') return catId;
@@ -464,6 +468,14 @@
       }
     }
     return changed;
+  }
+  function investmentTxKind(state, tx) {
+    if (!isInvestmentTx(state, tx)) return null;
+    const hay = normText(`${tx.payee || ''} ${tx.note || ''}`);
+    if (/zins|interes|dividend/.test(hay)) return 'interest';
+    if (tx.type === 'expense') return 'purchase';
+    if (tx.type === 'income') return 'sale';
+    return null;
   }
   function investmentTransactions(state) {
     return (state.transactions || [])
@@ -1125,8 +1137,9 @@
       account.initialBalance = round2(cashBalance - effects);
       account.syncedBalance = cashBalance;
       account.syncedAt = new Date().toISOString();
-      // Aplicar reglas (incluidas las automáticas de TR) a movimientos ya existentes.
-      applyRulesToTransactions(state);
+      // Si se acaban de crear reglas automáticas (primer enlace), aplicarlas a lo ya existente.
+      // En sincronizaciones posteriores no se reaplican para no pisar categorías editadas a mano.
+      if (summary.rulesCreated > 0) applyRulesToTransactions(state);
       tr.connected = true;
       tr.lastSyncAt = new Date().toISOString();
       progress('Sincronización terminada');
@@ -2139,7 +2152,7 @@
     defaultCategories, defaultState, normalizeState, validCurrency, safeCurrency,
     txEffectOnAccount, computeAccountBalance, activeAccounts, totalBalance, monthTransactions,
     monthSummary, budgetStatus, goalInfo, nextDateFor, generateRecurring, normText, autoCategorize,
-    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions, ensureTradeRepublicRules, TR_AUTO_RULES, investCategoryForType, investmentMonthSummary, investmentTransactions, isInvestmentTx,
+    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions, ensureTradeRepublicRules, TR_AUTO_RULES, investCategoryForType, investmentMonthSummary, investmentTransactions, investmentTxKind, isInvestmentTx,
     groupMembers, groupAmountFor, recomputeGroup, dissolveGroup,
     dayDiff, daysInclusive, netExpenseOfTx, dailyBudgetInfo, createDailyBudget,
     updateDailyBudget, syncDailyBudget, recalcDailyBudget, dailyBudgetAnalytics,
