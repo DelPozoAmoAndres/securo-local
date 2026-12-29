@@ -1,0 +1,14 @@
+# Build y artefactos
+build/
+dist/
+*.idsig
+
+# Claves privadas y certificados locales (se generan con build.sh)
+keystore/
+*.jks
+*.keystore
+*.p12
+
+# Sistema
+.DS_Store
+Thumbs.db
