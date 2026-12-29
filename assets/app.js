@@ -238,14 +238,16 @@
       </div>
       <div class="keypad-wrap">
         <div class="keypad">
-          ${[1,2,3,4,5,6,7,8,9].map(n => `<button class="key" onclick="App.pinKey('${n}')">${n}</button>`).join('')}
-          <button class="key ghost" onclick="App.pinClear()">Limpiar</button>
-          <button class="key" onclick="App.pinKey('0')">0</button>
-          <button class="key ghost" aria-label="Borrar" onclick="App.pinBack()">${backspaceIcon}</button>
+          ${[1,2,3,4,5,6,7,8,9].map(n => `<button class="key" tabindex="-1" onclick="App.pinKey('${n}')">${n}</button>`).join('')}
+          <button class="key ghost" tabindex="-1" onclick="App.pinClear()">Limpiar</button>
+          <button class="key" tabindex="-1" onclick="App.pinKey('0')">0</button>
+          <button class="key ghost" tabindex="-1" aria-label="Borrar" onclick="App.pinBack()">${backspaceIcon}</button>
         </div>
         ${note ? `<div class="auth-note">${shieldNote}<span>${C.esc(note)}</span></div>` : ''}
       </div>`;
     I.translateDom(el);
+    el.scrollTop = 0;
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { el.scrollTop = 0; });
   }
   function refreshPinDots() {
     const dots = $('#pin-dots');
