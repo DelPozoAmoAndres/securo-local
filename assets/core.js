@@ -225,7 +225,7 @@
       accounts: [], categories: defaultCategories(), transactions: [], budgets: [], goals: [],
       recurring: [], rules: [],
       dailyBudget: null,
-      investments: { positions: [], lastSyncAt: null, source: 'trade_republic' },
+      investments: { positions: [], lastSyncAt: null, source: 'trade_republic', trTrades: [], trOpenOrders: [], trChart: null, trLedgerComplete: false },
       tradeRepublic: { phone: '', pin: '', cookies: {}, connected: false, lastSyncAt: null, securitiesAccountNumber: '' },
       bank: { appId: '', privateKeyPem: '', connections: [] },
       meta: {}
@@ -246,8 +246,12 @@
     const out = Object.assign(d, s || {});
     out.settings = Object.assign(d.settings, out.settings || {});
     out.bank = Object.assign({ appId: '', privateKeyPem: '', connections: [] }, out.bank || {});
-    out.investments = Object.assign({ positions: [], lastSyncAt: null, source: 'trade_republic' }, out.investments || {});
+    out.investments = Object.assign({ positions: [], lastSyncAt: null, source: 'trade_republic', trTrades: [], trOpenOrders: [], trChart: null, trLedgerComplete: false }, out.investments || {});
     if (!Array.isArray(out.investments.positions)) out.investments.positions = [];
+    if (!Array.isArray(out.investments.trTrades)) out.investments.trTrades = [];
+    if (!Array.isArray(out.investments.trOpenOrders)) out.investments.trOpenOrders = [];
+    if (out.investments.trChart && typeof out.investments.trChart !== 'object') out.investments.trChart = null;
+    if (typeof out.investments.trLedgerComplete !== 'boolean') out.investments.trLedgerComplete = false;
     out.tradeRepublic = Object.assign({ phone: '', pin: '', cookies: {}, connected: false, lastSyncAt: null, securitiesAccountNumber: '' }, out.tradeRepublic || {});
     if (!out.tradeRepublic.cookies || typeof out.tradeRepublic.cookies !== 'object') out.tradeRepublic.cookies = {};
     ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'recurring', 'rules'].forEach(k => {
@@ -484,24 +488,170 @@
   }
   function investmentMonthSummary(state, ym) {
     const month = ym || todayISO().slice(0, 7);
-    let invested = 0, returned = 0, countInvested = 0, countReturned = 0;
-    const isInv = (tx, type) => {
-      if (!tx || tx.isGroup || tx.type !== type) return false;
-      if (tx.categoryId === 'cat_investment_expense' || tx.categoryId === 'cat_investment') return true;
-      const c = (state.categories || []).find(x => x.id === tx.categoryId);
-      return !!(c && /^(inversiones|investments)$/i.test(normText(c.name).trim()));
-    };
+    let invested = 0, sold = 0, interest = 0, countInvested = 0, countReturned = 0;
     for (const tx of state.transactions || []) {
-      if (monthOf(tx.date) !== month) continue;
+      if (!tx || tx.isGroup || monthOf(tx.date) !== month) continue;
+      if (!isInvestmentTx(state, tx)) continue;
       const amt = Math.abs(Number(tx.amount) || 0);
-      if (isInv(tx, 'expense')) { invested += amt; countInvested++; }
-      else if (isInv(tx, 'income')) { returned += amt; countReturned++; }
+      if (tx.type === 'expense') { invested += amt; countInvested++; }
+      else if (tx.type === 'income') {
+        const kind = investmentTxKind(state, tx);
+        if (kind === 'interest') interest += amt; else sold += amt;
+        countReturned++;
+      }
     }
-    invested = round2(invested); returned = round2(returned);
-    const netInvested = round2(invested - returned);
-    return { month, invested, returned, netInvested, net: netInvested, countInvested, countReturned };
+    invested = round2(invested); sold = round2(sold); interest = round2(interest);
+    const returned = round2(sold + interest);
+    const netInvested = round2(invested - sold);
+    return { month, invested, sold, interest, returned, netInvested, net: netInvested, countInvested, countReturned };
   }
-  const TR_AUTO_RULES = ['Limit-Buy-Order', 'Tilgung', 'Verkaufsorder', 'Kauforder', 'Zinsen'];
+  function trLedgerForMonth(trades, ym) {
+    const list = (Array.isArray(trades) ? trades : []).filter(t => t && t.isin && Number(t.quantity) > 0);
+    const sorted = list.slice().sort((a, b) =>
+      String(a.date || '').localeCompare(String(b.date || '')) ||
+      String(a.timestamp || '').localeCompare(String(b.timestamp || '')) ||
+      String(a.id || '').localeCompare(String(b.id || ''))
+    );
+    let units = 0, cost = 0, realized = 0, saleProceeds = 0, costSold = 0;
+    let sellsCount = 0, buysCount = 0, sells = 0, buys = 0, costKnown = true;
+    for (const t of sorted) {
+      const q = Number(t.quantity) || 0, p = Number(t.price) || 0, f = Number(t.fee) || 0, amt = Number(t.amount) || 0;
+      if (q <= 0) continue;
+      if (t.side === 'buy') {
+        const c = (q * p + f) || amt;
+        units += q; cost += c;
+        if (ym && monthOf(t.date) === ym) { buys += amt || c; buysCount++; }
+      } else if (t.side === 'sell') {
+        if (q > units + 0.000001) costKnown = false;
+        const soldQty = units > 0 ? Math.min(q, units) : q;
+        const avg = units > 0 ? cost / units : 0;
+        const c = avg * soldQty;
+        const proceeds = amt || Math.max(0, q * p - f);
+        if (ym && monthOf(t.date) === ym) {
+          realized += proceeds - c; saleProceeds += proceeds; costSold += c; sellsCount++; sells += proceeds;
+        }
+        units = Math.max(0, units - soldQty); cost -= c;
+        if (cost < 0 && cost > -0.01) cost = 0;
+      }
+    }
+    return {
+      realized: round2(realized), saleProceeds: round2(saleProceeds), costSold: round2(costSold),
+      sellsCount, buysCount, buys: round2(buys), sells: round2(sells), hasTrades: list.length > 0, costKnown
+    };
+  }
+  function trNormalizeChartPoints(points) {
+    const out = [];
+    for (const p of Array.isArray(points) ? points : []) {
+      if (!p || typeof p !== 'object') continue;
+      let t = p.timestamp ?? p.t ?? p.time ?? p.date;
+      if (typeof t === 'string') t = /^\d+$/.test(t) ? Number(t) : Date.parse(t);
+      if (typeof t !== 'number' || !isFinite(t)) continue;
+      if (t < 1e12) t *= 1000;
+      const netRaw = p.netValue ?? p.net ?? p.securitiesValue ?? (p.value != null && p.cashBalance == null ? p.value : undefined);
+      const net = Number(netRaw);
+      if (!isFinite(net)) continue;
+      const cash = Number(p.cashBalance ?? p.cash ?? 0);
+      out.push({ t, net, cash: isFinite(cash) ? cash : 0 });
+    }
+    out.sort((a, b) => a.t - b.t);
+    const dedup = [];
+    for (const p of out) {
+      if (dedup.length && dedup[dedup.length - 1].t === p.t) dedup[dedup.length - 1] = p;
+      else dedup.push(p);
+    }
+    return dedup;
+  }
+  function trChartMonth(state, ym) {
+    const chart = state && state.investments && state.investments.trChart;
+    const pts = chart && Array.isArray(chart.points) ? chart.points : [];
+    if (!pts.length || !ym) return null;
+    const first = ym + '-01';
+    const next = addMonthsISO(first, 1);
+    let start = null, end = null;
+    for (const p of pts) {
+      if (!p || !isFinite(p.t) || !isFinite(p.net)) continue;
+      const d = trBerlinDate(p.t);
+      if (d < first) { if (!start || p.t >= start.t) start = p; }
+      else if (d < next) { if (!end || p.t >= end.t) end = p; }
+    }
+    if (!start || !end || end.t <= start.t) return null;
+    return {
+      startNet: Number(start.net), endNet: Number(end.net), startT: start.t, endT: end.t,
+      startDate: trBerlinDate(start.t), endDate: trBerlinDate(end.t)
+    };
+  }
+  function parseTrOpenOrder(o, positions) {
+    if (!o || typeof o !== 'object') return null;
+    const status = String(o.status ?? o.state ?? '').toLowerCase();
+    if (status && /(cancel|expired|rejected|filled|executed|done|completed|closed)/.test(status)) return null;
+    const p = o.parameters && typeof o.parameters === 'object' ? o.parameters : {};
+    const isin = String(
+      o.instrumentId || o.isin || (o.instrument && (o.instrument.isin || o.instrument.instrumentId)) || p.instrumentId || ''
+    ).toUpperCase();
+    const sideCandidates = [o.side, o.direction, o.orderSide, o.orderDirection, p.type, p.side, o.type, o.orderType]
+      .filter(Boolean).map(v => String(v).toLowerCase());
+    let side = '';
+    for (const c of sideCandidates) {
+      if (/sell|verkauf|short/.test(c)) { side = 'sell'; break; }
+      if (/buy|kauf|long/.test(c)) { side = 'buy'; break; }
+    }
+    if (!side) {
+      if (o.isSell === true || o.sell === true) side = 'sell';
+      else if (o.isSell === false || o.sell === false) side = 'buy';
+    }
+    if (!side) return null;
+    const qty = Number(o.size ?? o.quantity ?? o.units ?? o.amount ?? p.size ?? 0) || 0;
+    const priceRaw = o.limit ?? o.limitPrice ?? o.stop ?? o.stopPrice ?? o.triggerPrice ?? o.price ?? p.limit ?? p.stop ?? p.price ?? null;
+    let price = typeof priceRaw === 'string' ? trParseGermanNumber(priceRaw) : Number(priceRaw);
+    if (!isFinite(price) || price <= 0) price = null;
+    const pos = (positions || []).find(x => x && x.isin === isin);
+    if (price == null && pos) price = Number(pos.price) || Number(pos.averageBuyIn) || null;
+    let estimated = Number(o.estimatedValue ?? o.value ?? o.amountValue ?? 0);
+    if (!isFinite(estimated) || estimated <= 0) estimated = qty > 0 && price > 0 ? qty * price : 0;
+    return {
+      id: String(o.id ?? o.orderId ?? o.uuid ?? ''), isin,
+      name: trCleanText(o.name || o.instrumentName || (o.instrument && (o.instrument.name || o.instrument.shortName)) || (pos && pos.name) || isin || 'Trade Republic', 200),
+      side, quantity: qty, price: price || 0, estimatedValue: round2(estimated),
+      status: String(o.status ?? o.state ?? ''), mode: String(o.mode ?? o.orderType ?? p.mode ?? o.type ?? ''),
+      createdAt: o.createdAt ?? o.timestamp ?? o.validUntil ?? null
+    };
+  }
+  function investmentMonthPerformance(state, ym) {
+    const month = ym || todayISO().slice(0, 7);
+    const summary = investmentMonthSummary(state, month);
+    const inv = (state && state.investments) || {};
+    const trades = Array.isArray(inv.trTrades) ? inv.trTrades : [];
+    const ledger = trLedgerForMonth(trades, month);
+    let realized = null;
+    if (summary.sold === 0 && ledger.sellsCount === 0) realized = 0;
+    else if (ledger.sellsCount > 0 && ledger.costKnown) realized = ledger.realized;
+    const chart = trChartMonth(state, month);
+    let securitiesPnl = null;
+    if (chart) {
+      // Variación de la cartera de valores: valor final − valor inicial − compras + ventas.
+      // Las compras y ventas salen de los movimientos de inversión del mes (netos de comisiones).
+      securitiesPnl = round2(chart.endNet - chart.startNet - summary.invested + summary.sold);
+    }
+    const interest = summary.interest;
+    let unrealized = null;
+    let result;
+    if (securitiesPnl != null) {
+      result = round2(securitiesPnl + interest);
+      if (realized != null) unrealized = round2(securitiesPnl - realized);
+    } else {
+      result = round2((realized || 0) + interest);
+    }
+    const openOrders = Array.isArray(inv.trOpenOrders) ? inv.trOpenOrders : [];
+    const pendingSells = openOrders.filter(o => o && o.side === 'sell');
+    const pendingSellValue = round2(pendingSells.reduce((s, o) => s + (Number(o.estimatedValue) || 0), 0));
+    return {
+      month, invested: summary.invested, sold: summary.sold, interest,
+      realized, unrealized, securitiesPnl, result,
+      chartAvailable: !!chart, hasLedger: ledger.hasTrades,
+      pendingSellValue, pendingSellCount: pendingSells.length, pendingSells
+    };
+  }
+  const TR_AUTO_RULES = ['Limit-Buy-Order', 'Tilgung', 'Verkaufsorder', 'Kauforder', 'Zinsen', 'Dividende', 'Dividend'];
   function ensureTradeRepublicRules(state) {
     if (!Array.isArray(state.rules)) state.rules = [];
     if (!Array.isArray(state.categories)) state.categories = [];
@@ -676,7 +826,7 @@
   const TR_USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36';
   const TR_APP_VERSION = '2.2631.13';
   const TR_WS_CONNECT = { locale: 'de', platformId: 'webtrading', platformVersion: 'chrome - 146.0.0.0', clientId: 'app.traderepublic.com', clientVersion: '5582' };
-  const TR_ALLOWED = new Set(['cash', 'compactPortfolioByType', 'timelineTransactions', 'timelineActivityLog', 'timelineDetailV2', 'instrument', 'ticker']);
+  const TR_ALLOWED = new Set(['cash', 'compactPortfolioByType', 'timelineTransactions', 'timelineActivityLog', 'timelineDetailV2', 'instrument', 'ticker', 'orders']);
   const TR_COOKIE_NAMES = new Set(['tr_session', 'tr_refresh', 'tr_device', 'tr_claims', 'tr_external_id', 'JSESSIONID']);
   const TR_LOGIN_ERRORS = {
     PROCESS_GONE: 'la solicitud de inicio de sesión ha caducado',
@@ -781,7 +931,7 @@
     }, opts.headers || {});
     const cookieStr = Object.entries(tr.cookies || {}).map(([k, v]) => `${k}=${v}`).join('; ');
     if (cookieStr) headers.Cookie = cookieStr;
-    const safePath = path.replace(/processes\/[^/]+/, 'processes/{id}');
+    const safePath = path.split('?')[0].replace(/processes\/[^/]+/, 'processes/{id}');
     logLine('info', `TR ${method} ${safePath}`);
     const res = await httpJson(method, TR_HOST + path, headers, opts.body || null);
     if (!res.ok) logLine('warn', `TR ${method} ${safePath} -> HTTP ${res.status}: ${String(res.text || '').slice(0, 300)}`);
@@ -961,6 +1111,137 @@
   function trCleanText(v, size) {
     return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, size || 200);
   }
+  function trParseGermanNumber(text) {
+    let s = String(text == null ? '' : text).replace(/\u00a0/g, ' ').replace(/€/g, '').trim();
+    if (!s) return 0;
+    if (/^(kostenlos|gratis|free)$/i.test(s)) return 0;
+    s = s.replace(/[^\d.,+-]/g, '');
+    if (!s) return 0;
+    if (s.includes(',')) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
+    if (/^[+-]?[1-9][0-9]{0,2}(\.[0-9]{3})+$/.test(s)) return parseFloat(s.replace(/\./g, '')) || 0;
+    return parseFloat(s) || 0;
+  }
+  function trDetailRows(detail) {
+    const found = {};
+    const walk = (sections) => {
+      if (!Array.isArray(sections)) return;
+      for (const section of sections) {
+        if (!section || typeof section !== 'object' || !Array.isArray(section.data)) continue;
+        for (const r of section.data) {
+          if (!r || typeof r !== 'object' || !r.title) continue;
+          const d = r.detail;
+          if (!d || typeof d !== 'object') continue;
+          const info = d.action;
+          if (info && typeof info === 'object' && info.payload && typeof info.payload === 'object') {
+            walk(info.payload.sections);
+          }
+          const title = String(r.title).trim();
+          if (typeof d.text === 'string' && !(title in found)) found[title] = d.text;
+        }
+      }
+    };
+    if (detail && typeof detail === 'object') walk(detail.sections);
+    return found;
+  }
+  function trDetailCanceled(detail) {
+    if (!detail || !Array.isArray(detail.sections)) return false;
+    for (const s of detail.sections) {
+      if (s && s.type === 'header' && s.data && typeof s.data === 'object') {
+        const st = String(s.data.status || '').toLowerCase();
+        if (st === 'canceled' || st === 'cancelled') return true;
+      }
+    }
+    return false;
+  }
+  function trDetailIsin(detail, event) {
+    if (detail && Array.isArray(detail.sections)) {
+      for (const s of detail.sections) {
+        const a = s && s.action;
+        if (s && s.type === 'header' && a && a.type === 'instrumentDetail' && typeof a.payload === 'string' && a.payload) {
+          return a.payload.toUpperCase();
+        }
+      }
+    }
+    const m = String((event && event.icon) || '').match(/logos\/([A-Z]{2}[A-Z0-9]{9}[0-9])\//);
+    return m ? m[1] : '';
+  }
+  const TR_TRADE_EVENT_TYPES = new Set([
+    'ORDER_EXECUTED', 'TRADING_SAVINGSPLAN_EXECUTED', 'TRADING_TRADE_EXECUTED', 'TRADE_INVOICE',
+    'SAVINGS_PLAN_EXECUTED', 'SAVINGS_PLAN_INVOICE_CREATED', 'TRADE_CORRECTED',
+    'BENEFITS_SAVEBACK_EXECUTION', 'BENEFITS_SPARE_CHANGE_EXECUTION', 'SAVEBACK_AGGREGATE', 'SPARE_CHANGE_AGGREGATE',
+    'SSP_CORPORATE_ACTION_NO_CASH', 'SSP_CORPORATE_ACTION_INVOICE_SHARES', 'SSP_CORPORATE_ACTION_ACTIVITY',
+    'SSP_SECURITIES_TRANSFER_INCOMING', 'STOCK_PERK_REFUNDED'
+  ]);
+  const TR_BUY_ONLY_TYPES = new Set([
+    'BENEFITS_SAVEBACK_EXECUTION', 'SAVEBACK_AGGREGATE', 'BENEFITS_SPARE_CHANGE_EXECUTION', 'SPARE_CHANGE_AGGREGATE',
+    'SSP_SECURITIES_TRANSFER_INCOMING', 'STOCK_PERK_REFUNDED'
+  ]);
+  const TR_SHARE_ADD_TYPES = new Set(['SSP_CORPORATE_ACTION_NO_CASH', 'SSP_CORPORATE_ACTION_INVOICE_SHARES', 'SSP_CORPORATE_ACTION_ACTIVITY']);
+  function trIsShareAdd(event) {
+    const et = String((event && event.eventType) || '').toUpperCase();
+    const sub = String((event && event.subtitle) || '');
+    return (TR_SHARE_ADD_TYPES.has(et) || !et) && /^(Aktiensplit|Bonusaktien)$/i.test(sub);
+  }
+  function trIsTradeEvent(event) {
+    if (!event || typeof event !== 'object' || !event.id) return false;
+    if (event.deleted || event.hidden) return false;
+    const status = String(event.status || '').toUpperCase();
+    if (status && status !== 'EXECUTED') return false;
+    const et = String(event.eventType || '').toUpperCase();
+    if (/PENDING|CANCEL|REJECT|EXPIRE|FAILED|ORDER_CREATED|ORDER_EXPIRED/.test(et)) return false;
+    if (TR_TRADE_EVENT_TYPES.has(et)) return true;
+    const sub = String(event.subtitle || '');
+    if (/^(Kauforder|Verkaufsorder|Limit-Buy-Order|Limit-Sell-Order|Stop-Sell-Order|Stop-Buy-Order|Sparplan ausgeführt|Sparplan|Round up|Saveback|Aktiensplit|Bonusaktien|Aktien erhalten|Aktien hinzugefügt)$/i.test(sub)) return true;
+    if (!et && event.amount && event.amount.value != null && /order|sparplan|verkauf|kauf|round|saveback|aktie/i.test(sub)) return true;
+    return false;
+  }
+  function trBuildTradeFromDetail(event, detail) {
+    if (!trIsTradeEvent(event) || !detail || typeof detail !== 'object' || trDetailCanceled(detail)) return null;
+    const eventType = String(event.eventType || '').toUpperCase();
+    const subtitle = String(event.subtitle || '');
+    const rows = trDetailRows(detail);
+    const isin = trDetailIsin(detail, event);
+    if (!isin) return null;
+    if (/^Tausch$/i.test(subtitle)) return null;
+    const rawAmount = event.amount && event.amount.value != null && isFinite(Number(event.amount.value)) ? Number(event.amount.value) : null;
+    let quantity = null, price = null, side = '';
+    let fee = trParseGermanNumber(rows['Gebühr'] ?? rows['Fee'] ?? rows['Comisión'] ?? rows['Comision'] ?? '0');
+    if (trIsShareAdd(event)) {
+      const added = rows['Aktien hinzugefügt'] || rows['Shares added'];
+      if (added == null) return null;
+      quantity = trParseGermanNumber(added);
+      price = 0; fee = 0; side = 'buy';
+    } else {
+      const units = rows['Aktien'] ?? rows['Anteile'] ?? rows['Shares'] ?? rows['Stück'] ?? null;
+      let priceRow = rows['Aktienkurs'] ?? rows['Kurs'] ?? rows['Anteilspreis'] ?? rows['Price'] ?? null;
+      if (units == null || priceRow == null) {
+        const txRow = rows['Transaktion'];
+        const m = txRow ? String(txRow).match(/^\s*([0-9][0-9.,]*)\s*[x×]\s*(.+)$/) : null;
+        if (m) {
+          if (units == null) { const u = m[1]; quantity = trParseGermanNumber(u.includes(',') ? u : u.replace('.', ',')); }
+          if (priceRow == null) priceRow = m[2];
+        }
+      }
+      if (quantity == null) { if (units == null) return null; quantity = trParseGermanNumber(units); }
+      if (priceRow == null) return null;
+      price = trParseGermanNumber(priceRow);
+      const buyOnly = TR_BUY_ONLY_TYPES.has(eventType) || /sparplan|saveback|spare|round up|benefits/i.test(eventType + ' ' + subtitle);
+      if (buyOnly) side = 'buy';
+      else if (rawAmount != null && rawAmount < 0) side = 'buy';
+      else if (rawAmount != null && rawAmount > 0) side = 'sell';
+      else side = /verkauf|sell/i.test(subtitle) ? 'sell' : 'buy';
+    }
+    if (!(quantity > 0) || !isFinite(price) || price < 0) return null;
+    let amount;
+    if (rawAmount != null && rawAmount !== 0) amount = Math.abs(rawAmount);
+    else amount = side === 'buy' ? quantity * price + fee : quantity * price - fee;
+    return {
+      id: String(event.id), isin, side, date: trBerlinDate(event.timestamp),
+      timestamp: String(event.timestamp || ''), quantity, price, fee,
+      amount: round2(Math.abs(amount)), title: trCleanText(event.title, 200) || trCleanText(event.subtitle, 200),
+      eventType
+    };
+  }
   function trEventLabel(eventType) {
     const code = String(eventType || '').toUpperCase();
     if (!code) return '';
@@ -1018,6 +1299,9 @@
     const progress = opts.onProgress || (() => {});
     const tr = state.tradeRepublic;
     const summary = { imported: 0, skipped: 0, positions: 0, balance: 0, errors: [], cashAccount: null };
+    const invStore = state.investments = Object.assign({ positions: [], lastSyncAt: null, source: 'trade_republic', trTrades: [], trOpenOrders: [], trChart: null, trLedgerComplete: false }, state.investments || {});
+    if (!Array.isArray(invStore.trTrades)) invStore.trTrades = [];
+    if (!Array.isArray(invStore.trOpenOrders)) invStore.trOpenOrders = [];
     summary.rulesCreated = ensureTradeRepublicRules(state);
     if (summary.rulesCreated) logLine('info', `TR reglas automáticas creadas: ${summary.rulesCreated}`);
     await trEnsureSession(state, opts);
@@ -1084,11 +1368,13 @@
           updatedAt: new Date().toISOString()
         });
       }
-      state.investments = { positions: newPositions, lastSyncAt: new Date().toISOString(), source: 'trade_republic' };
+      invStore.positions = newPositions;
+      invStore.lastSyncAt = new Date().toISOString();
+      invStore.source = 'trade_republic';
       summary.positions = newPositions.length;
 
       const prevSyncMs = tr.lastSyncAt ? new Date(tr.lastSyncAt).getTime() : 0;
-      const incremental = prevSyncMs > 0 && isFinite(prevSyncMs);
+      const incremental = prevSyncMs > 0 && isFinite(prevSyncMs) && invStore.trLedgerComplete === true;
       // Margen de 2 días por si el banco contabiliza o cambia algún movimiento tarde.
       const cutoffMs = incremental ? prevSyncMs - 2 * 86400000 : 0;
       progress(incremental ? 'Descargando movimientos nuevos…' : 'Descargando movimientos…');
@@ -1116,6 +1402,34 @@
         if (page % 5 === 4) progress(incremental ? `Descargando movimientos nuevos… (${events.length})` : `Descargando movimientos… (${events.length})`);
       }
       logLine('info', `TR timeline ${incremental ? 'incremental' : 'completo'}: ${pagesFetched} página(s), ${events.length} evento(s) recibidos`);
+
+      // Activity log (transferencias de valores, splits, bonos, etc.) para reconstruir el libro de operaciones.
+      const activityEvents = [];
+      try {
+        let actAfter = null, actPages = 0;
+        const seenAct = new Set();
+        for (let page = 0; page < 100; page++) {
+          const data = await trRead(ws, 'timelineActivityLog', actAfter ? { after: actAfter } : null, 30000);
+          if (!data || !Array.isArray(data.items)) break;
+          actPages++;
+          let oldestMs = null;
+          for (const it of data.items) {
+            activityEvents.push(it);
+            const ts = it && it.timestamp ? new Date(it.timestamp).getTime() : NaN;
+            if (isFinite(ts) && (oldestMs == null || ts < oldestMs)) oldestMs = ts;
+          }
+          if (incremental && oldestMs != null && oldestMs < cutoffMs) break;
+          const next = data && data.cursors && data.cursors.after;
+          if (!next || seenAct.has(next)) break;
+          seenAct.add(next);
+          actAfter = next;
+        }
+        if (actPages) logLine('info', `TR activity log: ${actPages} página(s), ${activityEvents.length} evento(s)`);
+      } catch (e) {
+        summary.errors.push('Actividad: ' + e.message);
+        logLine('warn', 'TR activity log: ' + e.message);
+      }
+
       const existingExt = collectExternalIds(state);
       for (const ev of events) {
         const mapped = mapTrTimelineItem(state, ev, account.currency);
@@ -1131,6 +1445,70 @@
         existingExt.add(mapped.externalId);
         summary.imported++;
       }
+
+      // Libro de operaciones (compras/ventas con unidades, precio y comisión) para calcular la ganancia realizada.
+      const seenEventIds = new Set();
+      const tradeCandidates = [];
+      for (const e of events.concat(activityEvents)) {
+        if (!e || !e.id || seenEventIds.has(String(e.id))) continue;
+        seenEventIds.add(String(e.id));
+        if (trIsTradeEvent(e)) tradeCandidates.push(e);
+      }
+      const knownTradeIds = new Set(invStore.trTrades.map(t => String(t.id)));
+      const missingTrades = tradeCandidates.filter(e => !knownTradeIds.has(String(e.id)));
+      let detailFailed = false;
+      if (missingTrades.length) {
+        progress(`Analizando operaciones… (0/${missingTrades.length})`);
+        for (let i = 0; i < missingTrades.length; i++) {
+          const ev = missingTrades[i];
+          try {
+            const detail = await trRead(ws, 'timelineDetailV2', { id: ev.id }, 20000);
+            const trade = trBuildTradeFromDetail(ev, detail);
+            if (trade) {
+              invStore.trTrades.push(trade);
+              knownTradeIds.add(String(trade.id));
+            }
+          } catch (e) {
+            detailFailed = true;
+            logLine('warn', `TR detalle de operación ${String(ev.id).slice(0, 12)}: ${e.message}`);
+          }
+          if (i % 5 === 4 || i === missingTrades.length - 1) progress(`Analizando operaciones… (${i + 1}/${missingTrades.length})`);
+        }
+      }
+      if (!incremental && !detailFailed) invStore.trLedgerComplete = true;
+      if (!incremental && detailFailed) logLine('warn', 'TR libro de operaciones incompleto; se reintentará en la próxima sincronización');
+
+      // Historial de valor de la cartera (Trade Republic portfolio chart) para calcular la variación del mes.
+      try {
+        progress('Leyendo historial de la cartera…');
+        const chartPath = `/api-gateway/portfolio-chart/v2/chart?secAccNo=${encodeURIComponent(String(secAccNo))}&range=1y&currency=${encodeURIComponent(cashCurrency)}`;
+        const chartRes = await trRequest(state, 'GET', chartPath);
+        if (chartRes.ok && chartRes.body && Array.isArray(chartRes.body.points)) {
+          const points = trNormalizeChartPoints(chartRes.body.points);
+          if (points.length) {
+            invStore.trChart = { fetchedAt: new Date().toISOString(), currency: cashCurrency, range: '1y', points };
+            logLine('info', `TR historial de cartera: ${points.length} punto(s)`);
+          }
+        } else {
+          logLine('warn', `TR historial de cartera no disponible (HTTP ${chartRes.status})`);
+        }
+      } catch (e) {
+        summary.errors.push('Historial: ' + e.message);
+        logLine('warn', 'TR historial de cartera: ' + e.message);
+      }
+
+      // Órdenes abiertas (para mostrar lo pendiente de venta).
+      try {
+        progress('Leyendo órdenes abiertas…');
+        const ordersData = await trRead(ws, 'orders', { terminated: false }, 12000);
+        const rawOrders = Array.isArray(ordersData) ? ordersData : (ordersData && Array.isArray(ordersData.orders) ? ordersData.orders : []);
+        invStore.trOpenOrders = rawOrders.map(o => parseTrOpenOrder(o, newPositions)).filter(Boolean);
+        logLine('info', `TR órdenes abiertas: ${invStore.trOpenOrders.length}`);
+      } catch (e) {
+        summary.errors.push('Órdenes: ' + e.message);
+        logLine('warn', 'TR órdenes abiertas: ' + e.message);
+      }
+
       // Saldo real de la cuenta de efectivo TR
       let effects = 0;
       for (const tx of state.transactions) effects += txEffectOnAccount(tx, account.id);
@@ -2152,7 +2530,7 @@
     defaultCategories, defaultState, normalizeState, validCurrency, safeCurrency,
     txEffectOnAccount, computeAccountBalance, activeAccounts, totalBalance, monthTransactions,
     monthSummary, budgetStatus, goalInfo, nextDateFor, generateRecurring, normText, autoCategorize,
-    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions, ensureTradeRepublicRules, TR_AUTO_RULES, investCategoryForType, investmentMonthSummary, investmentTransactions, investmentTxKind, isInvestmentTx,
+    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions, ensureTradeRepublicRules, TR_AUTO_RULES, investCategoryForType, investmentMonthSummary, investmentMonthPerformance, investmentTransactions, investmentTxKind, isInvestmentTx, trLedgerForMonth, trNormalizeChartPoints, trChartMonth, parseTrOpenOrder, trParseGermanNumber, trDetailRows, trBuildTradeFromDetail, trIsTradeEvent,
     groupMembers, groupAmountFor, recomputeGroup, dissolveGroup,
     dayDiff, daysInclusive, netExpenseOfTx, dailyBudgetInfo, createDailyBudget,
     updateDailyBudget, syncDailyBudget, recalcDailyBudget, dailyBudgetAnalytics,

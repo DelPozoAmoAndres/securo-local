@@ -1115,14 +1115,22 @@
         <button class="btn btn-sm btn-primary" onclick="${configured ? 'App.syncTradeRepublic()' : 'App.openTrConfigModal()'}">${configured ? 'Sincronizar Trade Republic' : 'Configurar Trade Republic'}</button>
       </div>`;
     }
-    const mInv = C.investmentMonthSummary(state, invMonth);
-    const netInv = mInv.netInvested;
+    const perf = C.investmentMonthPerformance(state, invMonth);
+    const signMoney = (v) => `${v > 0 ? '+' : ''}${fmtMoney(v)}`;
     html += `<div class="card" style="margin-top:12px;padding:13px 16px">
-      <div class="hint" style="margin-bottom:8px">Balance del mes · ${C.esc(monthLabel(mInv.month))}</div>
-      <div class="kv"><span>Total invertido</span><b>${fmtMoney(mInv.invested)}</b></div>
-      <div class="kv"><span>Total vendido</span><b>${fmtMoney(mInv.returned)}</b></div>
+      <div class="hint" style="margin-bottom:8px">Balance del mes · ${C.esc(monthLabel(perf.month))}</div>
+      <div class="kv"><span>Total invertido</span><b>${fmtMoney(perf.invested)}</b></div>
+      <div class="kv"><span>Total vendido</span><b>${fmtMoney(perf.sold)}</b></div>
+      ${perf.realized != null ? `<div class="kv"><span>Ganancia / pérdida realizada</span><b style="color:${perf.realized >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.realized)}</b></div>` : ''}
+      <div class="kv"><span>Dividendos e intereses</span><b>${signMoney(perf.interest)}</b></div>
+      ${perf.unrealized != null ? `<div class="kv"><span>Variación de cartera</span><b style="color:${perf.unrealized >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.unrealized)}</b></div>` : ''}
       <div class="divider" style="margin:8px 0"></div>
-      <div class="kv"><span><b>Diferencia</b> <span class="hint" style="display:inline">(${netInv >= 0 ? 'aportado neto' : 'retirado neto'})</span></span><b style="font-size:16px">${fmtMoney(Math.abs(netInv))}</b></div>
+      <div class="kv"><span><b>Ganancia / pérdida del mes</b></span><b style="font-size:17px;color:${perf.result >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.result)}</b></div>
+      ${perf.pendingSellCount
+        ? `<div class="kv" style="margin-top:7px"><span>Pendiente de venta <span class="hint" style="display:inline">· ${perf.pendingSellCount} ${I.tr(perf.pendingSellCount === 1 ? 'orden' : 'órdenes')}</span></span><b>${fmtMoney(perf.pendingSellValue)}</b></div>
+           <div class="hint" style="margin-top:2px">No cuenta en el resultado hasta que se ejecute.</div>`
+        : `<div class="kv" style="margin-top:7px"><span>Pendiente de venta</span><span class="hint" style="display:inline">Ninguna</span></div>`}
+      ${!perf.chartAvailable ? `<div class="hint" style="margin-top:6px">Sin histórico de cartera; se muestra solo lo realizado.</div>` : ''}
     </div>`;
     if (positions.length) {
       html += `<div class="section-head">
