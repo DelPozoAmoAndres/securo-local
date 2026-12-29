@@ -22,7 +22,7 @@
     cat_other: { es: 'Otros gastos', en: 'Other expenses' },
     cat_salary: { es: 'Nómina', en: 'Salary' },
     cat_investment: { es: 'Inversiones', en: 'Investments' },
-    cat_investment_expense: { es: 'Inversiones', en: 'Investments' },
+    cat_investment_expense: { es: 'Inversiones (compras)', en: 'Investment purchases' },
     cat_other_income: { es: 'Otros ingresos', en: 'Other income' }
   };
   const ACCOUNT_TYPES = {
@@ -376,6 +376,9 @@
     'Ejecutar reglas': 'Run rules', 'Ningún movimiento actualizado': 'No transactions updated',
     'No hay reglas para ejecutar': 'No rules to run',
     'Precio actual': 'Current price', 'Ganancia': 'Gain', 'Pérdida': 'Loss',
+    'Balance del mes': 'Monthly balance', 'Invertido este mes': 'Invested this month',
+    'Recuperado este mes': 'Recovered this month', 'Neto': 'Net',
+    'Inversiones (compras)': 'Investment purchases',
     // Países
     'España': 'Spain', 'Portugal': 'Portugal', 'Francia': 'France', 'Alemania': 'Germany', 'Italia': 'Italy',
     'Países Bajos': 'Netherlands', 'Bélgica': 'Belgium', 'Irlanda': 'Ireland', 'Austria': 'Austria',
@@ -484,6 +487,7 @@
     [/^(.+) libres$/, '$1 left'],
     [/ libres\b/g, ' left'],
     [/próximo /g, 'next '],
+    [/Balance del mes · /g, 'Monthly balance · '],
     [/Tope diario = restante ÷ días que quedan/g, 'Daily cap = remaining ÷ days left'],
     [/Última sync: /g, 'Last sync: '],
     [/\bSin sincronizar\b/g, 'Not synced yet'],

@@ -259,6 +259,15 @@
     if (!Array.isArray(out.meta.logs)) out.meta.logs = [];
     // Repara monedas ausentes o marcadores ISO como "XXX" que algunos bancos devuelven.
     out.settings.currency = safeCurrency(out.settings.currency, 'EUR');
+    // Migración: separar bien Inversiones (compras, gasto) de Inversiones (ingreso).
+    const invExpCat = out.categories.find(c => c && c.id === 'cat_investment_expense');
+    if (invExpCat) {
+      invExpCat.name = 'Inversiones (compras)';
+      invExpCat.kind = 'expense';
+    }
+    for (const tx of out.transactions) {
+      if (tx && tx.type === 'income' && tx.categoryId === 'cat_investment_expense') tx.categoryId = 'cat_investment';
+    }
     out.settings.language = out.settings.language === 'en' ? 'en' : 'es';
     for (const a of out.accounts) a.currency = safeCurrency(a.currency, out.settings.currency);
     for (const tx of out.transactions) {
@@ -415,6 +424,24 @@
     if (!needle) return false;
     return r.match === 'equals' ? hay.trim() === needle : hay.includes(needle);
   }
+  function investCategoryForType(state, catId, txType) {
+    if (catId !== 'cat_investment' && catId !== 'cat_investment_expense') return catId;
+    if (txType === 'income') {
+      if (catId === 'cat_investment_expense' && state.categories.some(c => c.id === 'cat_investment')) return 'cat_investment';
+      return catId;
+    }
+    if (txType === 'expense') {
+      if (catId === 'cat_investment') {
+        let exp = state.categories.find(c => c.id === 'cat_investment_expense');
+        if (!exp) {
+          exp = { id: 'cat_investment_expense', name: 'Inversiones (compras)', emoji: '📈', color: '#4f46e5', kind: 'expense' };
+          state.categories.push(exp);
+        }
+        return exp.id;
+      }
+    }
+    return catId;
+  }
   function applyRulesToTransactions(state) {
     let changed = 0;
     for (const tx of state.transactions || []) {
@@ -423,11 +450,30 @@
         if (!ruleMatches(r, tx.note || '', tx.payee || '')) continue;
         const cat = state.categories.find(c => c.id === r.categoryId);
         if (!cat) continue;
-        if (tx.categoryId !== cat.id) { tx.categoryId = cat.id; changed++; }
+        const target = investCategoryForType(state, cat.id, tx.type);
+        if (tx.categoryId !== target) { tx.categoryId = target; changed++; }
         break;
       }
     }
     return changed;
+  }
+  function investmentMonthSummary(state, ym) {
+    const month = ym || todayISO().slice(0, 7);
+    let invested = 0, returned = 0, countInvested = 0, countReturned = 0;
+    const isInv = (tx, type) => {
+      if (!tx || tx.isGroup || tx.type !== type) return false;
+      if (tx.categoryId === 'cat_investment_expense' || tx.categoryId === 'cat_investment') return true;
+      const c = (state.categories || []).find(x => x.id === tx.categoryId);
+      return !!(c && /^(inversiones|investments)$/i.test(normText(c.name).trim()));
+    };
+    for (const tx of state.transactions || []) {
+      if (monthOf(tx.date) !== month) continue;
+      const amt = Math.abs(Number(tx.amount) || 0);
+      if (isInv(tx, 'expense')) { invested += amt; countInvested++; }
+      else if (isInv(tx, 'income')) { returned += amt; countReturned++; }
+    }
+    invested = round2(invested); returned = round2(returned);
+    return { month, invested, returned, net: round2(returned - invested), countInvested, countReturned };
   }
   const TR_AUTO_RULES = ['Limit-Buy-Order', 'Tilgung', 'Verkaufsorder', 'Kauforder', 'Zinsen'];
   function ensureTradeRepublicRules(state) {
@@ -438,8 +484,11 @@
       cat = state.categories.find(c => c.kind === 'expense' && /^(inversiones|investments)$/i.test(normText(c.name).trim()));
     }
     if (!cat) {
-      cat = { id: 'cat_investment_expense', name: 'Inversiones', emoji: '📈', color: '#4f46e5', kind: 'expense' };
+      cat = { id: 'cat_investment_expense', name: 'Inversiones (compras)', emoji: '📈', color: '#4f46e5', kind: 'expense' };
       state.categories.push(cat);
+    } else if (cat.id === 'cat_investment_expense') {
+      cat.name = 'Inversiones (compras)';
+      cat.kind = 'expense';
     }
     let created = 0;
     for (const term of TR_AUTO_RULES) {
@@ -454,13 +503,13 @@
     }
     return created;
   }
-  function autoCategorize(state, description, payee) {
+  function autoCategorize(state, description, payee, txType) {
     const hay = normText(`${description || ''} ${payee || ''}`);
     if (!hay.trim()) return null;
     for (const r of state.rules || []) {
       if (!ruleMatches(r, description || '', payee || '')) continue;
       const cat = state.categories.find(c => c.id === r.categoryId);
-      if (cat) return cat.id;
+      if (cat) return investCategoryForType(state, cat.id, txType || 'expense');
     }
     for (const [re, cid] of BUILTIN_RULES) {
       if (re.test(hay)) {
@@ -910,7 +959,7 @@
     const payee = trCleanText(e.title, 200) || trCleanText(e.subtitle, 200) || title;
     const note = subtitle && subtitle !== payee ? subtitle : (payee ? title : 'Trade Republic');
     const date = trBerlinDate(e.timestamp);
-    const categoryId = autoCategorize(state, `${title} ${subtitle}`, payee) ||
+    const categoryId = autoCategorize(state, `${title} ${subtitle}`, payee, type) ||
       (type === 'income' ? 'cat_other_income' : 'cat_other');
     return {
       externalId: 'tr:' + String(e.id).slice(0, 120),
@@ -1383,8 +1432,8 @@
         const c = state.categories.find(x => normText(x.name) === normText(catTxt));
         if (c) categoryId = c.id;
       }
-      if (!categoryId) categoryId = autoCategorize(state, description, payee);
       const type = amount < 0 ? 'expense' : 'income';
+      if (!categoryId) categoryId = autoCategorize(state, description, payee, type);
       state.transactions.push({
         id: randomId('tx'), date, accountId, type, amount: round2(Math.abs(amount)),
         currency: state.settings.currency, categoryId: categoryId || (type === 'income' ? 'cat_other_income' : 'cat_other'),
@@ -1417,7 +1466,7 @@
       const type = amount < 0 ? 'expense' : 'income';
       state.transactions.push({
         id: randomId('tx'), date, accountId, type, amount: round2(Math.abs(amount)),
-        currency: state.settings.currency, categoryId: autoCategorize(state, name, memo) || (type === 'income' ? 'cat_other_income' : 'cat_other'),
+        currency: state.settings.currency, categoryId: autoCategorize(state, name, memo, type) || (type === 'income' ? 'cat_other_income' : 'cat_other'),
         payee: name, note: memo && memo !== name ? memo : '', externalId: ext, source: 'ofx', createdAt: new Date().toISOString()
       });
       existing.add(ext);
@@ -1989,7 +2038,7 @@
           }
           let description = remittance || additional || counterparty;
           description = description.trim().slice(0, 500) || 'Movimiento bancario';
-          const categoryId = autoCategorize(state, description, payee) ||
+          const categoryId = autoCategorize(state, description, payee, type) ||
             (type === 'income' ? 'cat_other_income' : 'cat_other');
           state.transactions.push({
             id: randomId('tx'), date, accountId: account.id, type, amount: round2(amount),
@@ -2061,7 +2110,7 @@
     defaultCategories, defaultState, normalizeState, validCurrency, safeCurrency,
     txEffectOnAccount, computeAccountBalance, activeAccounts, totalBalance, monthTransactions,
     monthSummary, budgetStatus, goalInfo, nextDateFor, generateRecurring, normText, autoCategorize,
-    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions, ensureTradeRepublicRules, TR_AUTO_RULES,
+    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions, ensureTradeRepublicRules, TR_AUTO_RULES, investCategoryForType, investmentMonthSummary,
     groupMembers, groupAmountFor, recomputeGroup, dissolveGroup,
     dayDiff, daysInclusive, netExpenseOfTx, dailyBudgetInfo, createDailyBudget,
     updateDailyBudget, syncDailyBudget, recalcDailyBudget, dailyBudgetAnalytics,

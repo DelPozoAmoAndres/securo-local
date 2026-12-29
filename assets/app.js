@@ -1084,6 +1084,15 @@
         <div class="balance-chip"><small>Ganancia / pérdida</small><b>${inv.pnl >= 0 ? '+' : ''}${fmtMoney(inv.pnl)} (${inv.pnlPct >= 0 ? '+' : ''}${String(inv.pnlPct).replace('.', ',')} %)</b></div>
       </div>
     </div>`;
+    const mInv = C.investmentMonthSummary(state, C.todayISO().slice(0, 7));
+    html += `<div class="card" style="margin-top:12px;padding:12px 16px">
+      <div class="hint" style="margin-bottom:8px">Balance del mes · ${C.esc(monthLabel(mInv.month))}</div>
+      <div style="display:flex;gap:10px">
+        <div style="flex:1"><small class="hint" style="display:block">Invertido este mes</small><b style="font-size:15px" class="expense-text">${fmtMoney(mInv.invested)}</b></div>
+        <div style="flex:1"><small class="hint" style="display:block">Recuperado este mes</small><b style="font-size:15px" class="income-text">${fmtMoney(mInv.returned)}</b></div>
+        <div style="flex:1"><small class="hint" style="display:block">Neto</small><b style="font-size:15px" class="${mInv.net >= 0 ? 'income-text' : 'expense-text'}">${mInv.net >= 0 ? '+' : ''}${fmtMoney(mInv.net)}</b></div>
+      </div>
+    </div>`;
     html += `<div class="section-head">
       <h2>Posiciones <span class="hint" style="font-weight:500">· ${positions.length}</span></h2>
       <button class="link-btn" onclick="App.syncTradeRepublic()">${icon('refresh')} Sincronizar</button>
@@ -1506,7 +1515,9 @@
   function txCatGridHtml() {
     const d = App._txDraft;
     if (d.type === 'transfer') return '<p class="hint">Los traspasos entre cuentas propias no llevan categoría.</p>';
-    const cats = d.type === 'income' ? state.categories : state.categories.filter(c => c.kind === 'expense');
+    const cats = d.type === 'income'
+      ? state.categories.filter(c => c.id !== 'cat_investment_expense')
+      : state.categories.filter(c => c.kind === 'expense');
     return cats.map(c =>
       `<button type="button" class="cat-opt ${d.categoryId === c.id ? 'active' : ''}" onclick="App.txSelectCat('${c.id}')"><span class="emoji">${c.emoji}</span><span class="nm">${C.esc(I.catName(c))}</span></button>`
     ).join('');
