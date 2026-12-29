@@ -409,7 +409,7 @@
         <div class="stat-card"><small>Presupuestos</small><b>${budgets.length ? fmtMoney(Math.max(0, totalBudget - totalSpentBudget)) + ' libres' : 'Sin definir'}</b></div>
       </div>`;
 
-    if (state.dailyBudget) html += dailyBudgetCardHtml();
+    if (state.dailyBudget) html += `<div style="margin-top:14px">${dailyBudgetCardHtml()}</div>`;
 
     if (budgets.length) {
       html += `<div class="section-head"><h2>Presupuestos del mes</h2><button class="link-btn" onclick="App.go('budgets')">Ver todos</button></div>
@@ -688,7 +688,6 @@
     const analytics = C.dailyBudgetAnalytics(state) || info;
     const ended = info.ended, before = info.beforeStart;
     const avail = info.availableToday;
-    const pctDaily = info.dailyBudget > 0 ? Math.max(0, Math.min(100, (info.spentToday / info.dailyBudget) * 100)) : (info.spentToday > 0 ? 100 : 0);
     const pctTotal = db.amount > 0 ? Math.max(0, Math.min(100, (info.totalSpent / db.amount) * 100)) : 0;
     const periodTxs = state.transactions.filter(t => !t.isGroup && t.date >= db.startDate && t.date <= db.endDate && C.netExpenseOfTx(state, t) !== 0)
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
@@ -703,11 +702,11 @@
     }
 
     html += `<div class="balance-card">
-      <div class="balance-label">${ended ? 'Periodo finalizado' : before ? 'Empieza el ' + fmtDate(db.startDate) : (avail >= 0 ? 'Puedes gastar hoy' : 'Te has pasado hoy')}</div>
-      <div class="balance-amount">${ended ? fmtMoney(info.totalSpent) : (avail < 0 ? '−' + fmtMoney(Math.abs(avail)) : fmtMoney(avail))}</div>
+      <div class="balance-label">${ended ? 'Periodo finalizado' : before ? 'Empieza el ' + fmtDate(db.startDate) : 'Puedes gastar hoy'}</div>
+      <div class="balance-amount">${ended ? fmtMoney(info.totalSpent) : fmtMoney(avail)}</div>
       <div class="balance-row">
         <div class="balance-chip"><small>Gastado hoy</small><b>${fmtMoney(info.spentToday)}</b></div>
-        <div class="balance-chip"><small>Tope diario</small><b>${fmtMoney(info.dailyBudget)}</b></div>
+        <div class="balance-chip"><small>Restante del periodo</small><b>${fmtMoney(info.remaining)}</b></div>
       </div>
     </div>`;
 
@@ -719,12 +718,13 @@
         <span class="badge ${info.remaining < 0 ? 'red' : 'green'}">${fmtMoney(info.remaining)} restantes</span>
       </div>
       <div style="margin-top:10px">
-        <div class="bar ${pctDaily >= 100 ? 'over' : pctDaily >= 80 ? 'warn' : ''}"><span style="width:${pctDaily}%"></span></div>
-        <div class="hint" style="margin-top:5px">Hoy: ${fmtMoney(info.spentToday)} de ${fmtMoney(info.dailyBudget)}</div>
+        <div class="bar ${pctTotal >= 100 ? 'over' : pctTotal >= 80 ? 'warn' : ''}"><span style="width:${pctTotal}%"></span></div>
+        <div class="hint" style="margin-top:5px">${Math.round(pctTotal)}% del presupuesto total usado${info.remaining < 0 ? ` · excedido en ${fmtMoney(-info.remaining)}` : ''}</div>
       </div>
+      ${!before && !ended ? `<div class="hint" style="margin-top:8px">Tope diario = restante ÷ días que quedan (${fmtMoney(info.remaining)} ÷ ${info.restDays} = <b>${fmtMoney(info.dailyBudget)}</b>)</div>` : ''}
+      ${!ended && !before && info.spentToday > info.dailyBudget ? `<div class="hint-box warn" style="margin-top:8px">Hoy has gastado ${fmtMoney(info.spentToday)}; el reparto diario se ha ajustado a ${fmtMoney(info.dailyBudget)} para hoy y los próximos días.</div>` : ''}
       ${!ended ? `<div class="inline-actions" style="margin-top:12px">
         <button class="btn btn-sm btn-primary" onclick="App.dailyAddExpense()">${icon('plus')} Añadir gasto</button>
-        <button class="btn btn-sm" onclick="App.openDailyRecalcModal()">${icon('refresh')} Recalcular</button>
         <button class="btn btn-sm" onclick="App.openDailyBudgetModal()">${icon('edit')} Editar</button>
       </div>` : `<div class="inline-actions" style="margin-top:12px">
         <button class="btn btn-sm btn-primary" onclick="App.openDailyBudgetModal()">${icon('plus')} Nuevo presupuesto</button>
@@ -737,11 +737,6 @@
       <div class="stat-card"><small>Gastado</small><b class="${info.remaining < 0 ? 'expense-text' : ''}">${fmtMoney(info.totalSpent)}</b></div>
       <div class="stat-card"><small>Restante</small><b class="${info.remaining < 0 ? 'expense-text' : 'income-text'}">${fmtMoney(info.remaining)}</b></div>
       <div class="stat-card"><small>Días restantes</small><b>${ended ? 0 : info.restDays}</b></div>
-    </div>`;
-
-    html += `<div class="card" style="margin-top:12px">
-      <div class="bar ${pctTotal >= 100 ? 'over' : pctTotal >= 80 ? 'warn' : ''}"><span style="width:${pctTotal}%"></span></div>
-      <div class="hint" style="margin-top:6px">${Math.round(pctTotal)}% del presupuesto total usado${info.remaining < 0 ? ` · excedido en ${fmtMoney(-info.remaining)}` : ''}</div>
     </div>`;
 
     // Analítica
@@ -791,7 +786,6 @@
     const amount = db ? db.amount : '';
     const start = db ? db.startDate : today;
     const end = db ? db.endDate : eom;
-    const method = db ? db.method : 'split';
     openModal('dailyBudget', `
       <div class="sheet-head"><h2>${db ? 'Editar presupuesto diario' : 'Nuevo presupuesto diario'}</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.saveDailyBudget(event)">
@@ -800,15 +794,8 @@
           ${field('Fecha inicio', `<input class="input" id="db-start" type="date" required value="${C.esc(start)}" onchange="App.updateDailyPreview()">`)}
           ${field('Fecha fin', `<input class="input" id="db-end" type="date" required value="${C.esc(end)}" onchange="App.updateDailyPreview()">`)}
         </div>
-        <div class="field">
-          <label>Al empezar un día nuevo</label>
-          <select class="select" id="db-method">
-            <option value="split" ${method === 'split' ? 'selected' : ''}>Repartir lo que queda entre los días restantes</option>
-            <option value="today" ${method === 'today' ? 'selected' : ''}>Acumular el sobrante en el día de hoy</option>
-          </select>
-        </div>
         <div class="field"><div class="hint-box" id="db-preview"></div></div>
-        <div class="hint-box" style="margin-bottom:12px">Los gastos del periodo salen de tus movimientos (gastos y Bizums/reembolsos con categoría de gasto). Los traspasos entre cuentas no cuentan. Los gastos de hoy se descuentan del tope diario.</div>
+        <div class="hint-box" style="margin-bottom:12px">El tope diario se calcula automáticamente: presupuesto restante ÷ días que quedan (hoy incluido). Si hoy gastas mucho, el restante baja y el tope diario de hoy y de los próximos días baja contigo. Los gastos del periodo salen de tus movimientos (gastos y Bizums/reembolsos con categoría de gasto). Los traspasos entre cuentas no cuentan.</div>
         <div class="form-actions">
           ${db ? `<button type="button" class="btn btn-danger" onclick="App.deleteDailyBudget()">${icon('trash')} Borrar</button>` : ''}
           <button type="submit" class="btn btn-primary">Guardar</button>
@@ -832,9 +819,8 @@
     const amount = C.parseAmount($('#db-amount').value);
     const startDate = $('#db-start').value;
     const endDate = $('#db-end').value;
-    const method = $('#db-method').value;
     try {
-      C.createDailyBudget(state, { amount, startDate, endDate, method }, C.todayISO());
+      C.createDailyBudget(state, { amount, startDate, endDate }, C.todayISO());
       await persist();
       closeModal();
       screen = 'daily';
@@ -856,38 +842,6 @@
     App._newTxType = 'expense';
     openTxModal();
   }
-  function openDailyRecalcModal() {
-    const info = C.dailyBudgetInfo(state);
-    if (!info || info.ended) return;
-    const restDays = Math.max(1, info.restDays);
-    const splitNew = Math.max(0, C.round2(info.remaining / restDays));
-    const todayNew = Math.max(0, C.round2(info.remaining - info.dailyBudget * (restDays - 1)));
-    openModal('dailyRecalc', `
-      <div class="sheet-head"><h2>Recalcular presupuesto diario</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
-      <div class="card">
-        <div class="kv"><span>Presupuesto restante</span><b>${fmtMoney(info.remaining)}</b></div>
-        <div class="kv"><span>Días que quedan (con hoy)</span><b>${restDays}</b></div>
-        <div class="kv"><span>Tope diario actual</span><b>${fmtMoney(info.dailyBudget)}</b></div>
-        <div class="divider"></div>
-        <p class="hint" style="margin-bottom:10px">${info.remaining < 0 ? 'Vas por encima del presupuesto total del periodo.' : 'Elige cómo repartir lo que queda:'}</p>
-        <button class="btn btn-block" style="justify-content:space-between" onclick="App.recalcDailyBudget('split')">
-          <span style="text-align:left">Repartir entre los días restantes</span><b>${fmtMoney(splitNew)}/día</b>
-        </button>
-        <button class="btn btn-block" style="justify-content:space-between;margin-top:8px" onclick="App.recalcDailyBudget('today')">
-          <span style="text-align:left">Pasar el sobrante a hoy</span><b>${fmtMoney(todayNew)} hoy</b>
-        </button>
-        <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="App.closeModal()">Cancelar</button>
-      </div>`);
-  }
-  async function recalcDailyBudget(mode) {
-    const info = C.recalcDailyBudget(state, mode, C.todayISO());
-    if (!info) return;
-    await persist();
-    closeModal();
-    toast(`Tope diario actualizado a ${fmtMoney(info.dailyBudget)}`, 'success');
-    renderApp();
-  }
-
   // ---------- Calculadoras ----------
   function fmtMonthsText(months) {
     const total = Math.max(0, Math.round(Number(months) || 0));
@@ -2505,7 +2459,7 @@
     manualCallback, cancelBankFlow, syncConnection, syncAllBanks, disconnectBank,
     captureScreenshot, confirmScreenshot, openLastScreenshot,
     openDailyBudgetModal, updateDailyPreview, saveDailyBudget, deleteDailyBudget,
-    dailyAddExpense, openDailyRecalcModal, recalcDailyBudget, openCashExpense,
+    dailyAddExpense, openCashExpense,
     openMortgageCalc, calcMortgage, openSavingsCalc, calcSavings, setLanguage
   };
   window.App = App;

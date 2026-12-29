@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/DelPozoAmoAndres/securo-local/releases"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white"></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-1.3.0-0f9d7a?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.3.1-0f9d7a?style=for-the-badge">
   <img alt="Local-first" src="https://img.shields.io/badge/local--first-no%20server-0b3d2e?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=for-the-badge">
 </p>
@@ -63,8 +63,7 @@
 
 ### 🌾 Buckwheat-style daily budget
 - Set a total budget for a period (a month, a trip, a few days).
-- Automatically calculates **how much you can spend today**.
-- Carry leftover money to the remaining days or add it to today's allowance.
+- Automatically recalculates **how much you can spend today** live: remaining budget ÷ days left (including today). If you spend a lot today, the daily allowance goes down immediately for today and the coming days.
 - Analytics by day, average, highest day and categories.
 
 ### 🧮 Calculators and widget

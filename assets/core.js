@@ -274,13 +274,9 @@
       const amount = Number(db.amount);
       if (okDate(db.startDate) && okDate(db.endDate) && db.endDate >= db.startDate && isFinite(amount) && amount > 0) {
         db.amount = round2(amount);
-        db.method = db.method === 'today' ? 'today' : 'split';
-        db.dailyBudget = Math.max(0, round2(Number(db.dailyBudget) || 0));
-        if (!db.dailyBudget) {
-          const days = Math.max(1, Math.round((new Date(db.endDate + 'T12:00:00') - new Date(db.startDate + 'T12:00:00')) / 86400000) + 1);
-          db.dailyBudget = round2(db.amount / days);
-        }
-        if (!okDate(db.lastChangeDate)) db.lastChangeDate = db.startDate;
+        delete db.method;
+        delete db.dailyBudget;
+        delete db.lastChangeDate;
       } else out.dailyBudget = null;
     } else out.dailyBudget = null;
     return out;
@@ -476,9 +472,13 @@
     const restDays = ended ? 0 : beforeStart ? totalDays : Math.max(0, daysInclusive(t, db.endDate));
     const p = dailyPeriodData(state, db, t);
     const remaining = round2(Number(db.amount) - p.totalSpent);
-    const daily = round2(Number(db.dailyBudget) || 0);
+    // Tope diario SIEMPRE en vivo: lo que queda entre los días que quedan (hoy incluido).
+    // Si hoy gastas mucho, el restante baja y el tope diario de hoy y de los próximos días baja.
+    const daily = (ended || restDays <= 0) ? 0 : Math.max(0, round2(remaining / restDays));
     const spentToday = (beforeStart || ended) ? 0 : p.spentToday;
-    const availableToday = ended ? 0 : round2(daily - spentToday);
+    // El restante ya descuenta lo gastado hoy; el tope diario es lo que puedes gastar hoy
+    // dentro del reparto (sin volver a restar lo gastado hoy).
+    const availableToday = ended ? 0 : daily;
     return {
       ...db, today: t, totalDays, elapsedDays, restDays, beforeStart, ended,
       totalSpent: p.totalSpent, spentToday, remaining, dailyBudget: daily,
@@ -491,57 +491,22 @@
     if (!isFinite(amount) || amount <= 0) throw new Error('El presupuesto debe ser mayor que 0');
     if (!data.startDate || !data.endDate) throw new Error('Indica las fechas del periodo');
     if (data.endDate < data.startDate) throw new Error('La fecha fin no puede ser anterior al inicio');
-    const days = Math.max(1, daysInclusive(data.startDate, data.endDate));
     state.dailyBudget = {
       amount: round2(amount), startDate: data.startDate, endDate: data.endDate,
-      method: data.method === 'today' ? 'today' : 'split',
-      dailyBudget: round2(amount / days), lastChangeDate: data.startDate,
       createdAt: new Date().toISOString()
     };
-    // Si el periodo ya empezó antes de hoy, reparte lo que queda entre los días restantes.
-    if (t > data.startDate && t <= data.endDate) syncDailyBudget(state, t);
     return dailyBudgetInfo(state, t);
   }
   function updateDailyBudget(state, data, today) {
     return createDailyBudget(state, data, today);
   }
   function syncDailyBudget(state, today) {
-    const db = state.dailyBudget;
-    if (!db) return false;
-    const t = today || todayISO();
-    if (t < db.startDate || t > db.endDate) return false;
-    if (!db.lastChangeDate) db.lastChangeDate = db.startDate;
-    if (t > db.lastChangeDate) {
-      const p = dailyPeriodData(state, db, t);
-      const remaining = round2(Number(db.amount) - p.totalSpent);
-      const restDays = Math.max(1, daysInclusive(t, db.endDate));
-      const oldDaily = Number(db.dailyBudget) || 0;
-      if (db.method === 'today') {
-        db.dailyBudget = Math.max(0, round2(remaining - oldDaily * (restDays - 1)));
-      } else {
-        db.dailyBudget = Math.max(0, round2(remaining / restDays));
-      }
-      db.lastChangeDate = t;
-      return true;
-    }
+    // El cálculo es dinámico; no hace falta recalcular ni guardar nada al cambiar de día.
     return false;
   }
   function recalcDailyBudget(state, mode, today) {
-    const db = state.dailyBudget;
-    if (!db) return null;
-    const t = today || todayISO();
-    if (t < db.startDate || t > db.endDate) return null;
-    const p = dailyPeriodData(state, db, t);
-    const remaining = round2(Number(db.amount) - p.totalSpent);
-    const restDays = Math.max(1, daysInclusive(t, db.endDate));
-    const oldDaily = Number(db.dailyBudget) || 0;
-    if (mode === 'today') {
-      db.dailyBudget = Math.max(0, round2(remaining - oldDaily * (restDays - 1)));
-    } else {
-      db.dailyBudget = Math.max(0, round2(remaining / restDays));
-    }
-    db.lastChangeDate = t;
-    return dailyBudgetInfo(state, t);
+    // Se mantiene por compatibilidad: el reparto ya es automático y continuo.
+    return dailyBudgetInfo(state, today);
   }
   function dailyBudgetAnalytics(state, today) {
     const info = dailyBudgetInfo(state, today);
