@@ -323,10 +323,18 @@
   function monthTransactions(state, ym) {
     return state.transactions.filter(tx => monthOf(tx.date) === ym);
   }
+  function isInvestmentTx(state, tx) {
+    if (!tx) return false;
+    const cid = tx.categoryId;
+    if (cid === 'cat_investment' || cid === 'cat_investment_expense') return true;
+    const c = (state.categories || []).find(x => x.id === cid);
+    return !!(c && /^(inversiones|investments)( \(compras\)| purchases)?$/i.test(normText(c.name).trim()));
+  }
   function monthSummary(state, ym) {
     let income = 0, expense = 0;
     const byCategory = {};
     for (const tx of monthTransactions(state, ym)) {
+      if (isInvestmentTx(state, tx)) continue; // inversiones: fuera de ingresos/gastos corrientes
       const a = Number(tx.amount) || 0;
       if (tx.type === 'income') {
         const cat = state.categories.find(c => c.id === tx.categoryId);
@@ -533,6 +541,7 @@
     return Math.max(0, dayDiff(a, b) + 1);
   }
   function netExpenseOfTx(state, tx) {
+    if (isInvestmentTx(state, tx)) return 0;
     const amt = Math.abs(Number(tx.amount) || 0);
     if (!amt) return 0;
     if (tx.type === 'expense') return amt;
@@ -2111,7 +2120,7 @@
     defaultCategories, defaultState, normalizeState, validCurrency, safeCurrency,
     txEffectOnAccount, computeAccountBalance, activeAccounts, totalBalance, monthTransactions,
     monthSummary, budgetStatus, goalInfo, nextDateFor, generateRecurring, normText, autoCategorize,
-    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions, ensureTradeRepublicRules, TR_AUTO_RULES, investCategoryForType, investmentMonthSummary,
+    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions, ensureTradeRepublicRules, TR_AUTO_RULES, investCategoryForType, investmentMonthSummary, isInvestmentTx,
     groupMembers, groupAmountFor, recomputeGroup, dissolveGroup,
     dayDiff, daysInclusive, netExpenseOfTx, dailyBudgetInfo, createDailyBudget,
     updateDailyBudget, syncDailyBudget, recalcDailyBudget, dailyBudgetAnalytics,

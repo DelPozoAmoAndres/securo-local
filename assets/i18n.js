@@ -382,6 +382,7 @@
     'Flujo neto del mes': 'Net cash flow this month', 'Aportado neto este mes': 'Net contributed this month',
     'Retirado neto este mes': 'Net withdrawn this month',
     'Compras − ventas e intereses del mes. Positivo: dinero que has metido en inversiones; negativo: dinero que has sacado.': 'Purchases − sales and interest for the month. Positive: money you put into investments; negative: money you took out.',
+    'Inversión neta aportada este mes': 'Net invested this month', 'Inversión neta retirada este mes': 'Net withdrawn from investments this month',
     // Países
     'España': 'Spain', 'Portugal': 'Portugal', 'Francia': 'France', 'Alemania': 'Germany', 'Italia': 'Italy',
     'Países Bajos': 'Netherlands', 'Bélgica': 'Belgium', 'Irlanda': 'Ireland', 'Austria': 'Austria',
