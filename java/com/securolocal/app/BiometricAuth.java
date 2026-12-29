@@ -10,6 +10,7 @@ import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.hardware.fingerprint.FingerprintManager;
 import android.os.Build;
+import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.security.keystore.KeyGenParameterSpec;
@@ -249,7 +250,8 @@ final class BiometricAuth {
                         }
                     });
             BiometricPrompt prompt = builder.build();
-            prompt.authenticate(new BiometricPrompt.CryptoObject(cipher), null, activity.getMainExecutor(),
+            CancellationSignal cancellationSignal = new CancellationSignal();
+            prompt.authenticate(new BiometricPrompt.CryptoObject(cipher), cancellationSignal, activity.getMainExecutor(),
                     new BiometricPrompt.AuthenticationCallback() {
                         @Override
                         public void onAuthenticationError(int errorCode, CharSequence errString) {
@@ -295,7 +297,7 @@ final class BiometricAuth {
                         }
                     });
         } catch (Throwable t) {
-            finish.onResult(error("No se pudo mostrar el diálogo biométrico"));
+            finish.onResult(error("No se pudo mostrar el diálogo biométrico" + (t.getMessage() != null ? ": " + t.getMessage() : "")));
         }
     }
 }

@@ -52,7 +52,7 @@
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/>',
     chart: '<path d="M4 19V5M4 19h16"/><path d="m7 15 4-5 3 3 6-7"/>',
-    fingerprint: '<path d="M12 11a2 2 0 0 0-2 2c0 2.2.4 4.1 1.2 5.6"/><path d="M15.5 12.2A3.5 3.5 0 0 0 9 12c0 2.8.5 5.1 1.5 6.8"/><path d="M18.6 11.5A6.6 6.6 0 0 0 5.8 9.8"/><path d="M19 13.5c0 2.2-.4 4-1 5.4"/><path d="M7.1 6.4A7 7 0 0 0 5 11.4"/>'
+    fingerprint: '<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>'
   };
   function icon(name, extra) {
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra || ''}>${ICON_PATHS[name] || ''}</svg>`;
@@ -1536,18 +1536,18 @@
     {
       const bio = C.biometricStatus();
       const bioRow = bio.available
-        ? `<div class="row-item" style="padding-left:2px;padding-right:2px">
+        ? `<div class="row-item" style="padding-left:2px;padding-right:2px;border-bottom:0">
             <div class="row-icon" style="background:#eef2ff">${icon('fingerprint')}</div>
             <div class="row-main"><div class="row-title">${I.tr('Acceso biométrico')}</div><div class="row-sub">${I.tr(bio.enabled ? 'Huella o rostro activados' : 'Desbloqueo con huella o rostro')}</div></div>
             <button class="btn btn-sm ${bio.enabled ? 'btn-danger' : 'btn-primary'}" onclick="App.toggleBiometric()">${I.tr(bio.enabled ? 'Desactivar' : 'Activar')}</button>
           </div>`
-        : `<div class="row-item" style="padding-left:2px;padding-right:2px;opacity:.65">
+        : `<div class="row-item" style="padding-left:2px;padding-right:2px;border-bottom:0;opacity:.65">
             <div class="row-icon" style="background:#eef2ff">${icon('fingerprint')}</div>
             <div class="row-main"><div class="row-title">${I.tr('Acceso biométrico')}</div><div class="row-sub">${I.tr('No disponible en este dispositivo')}</div></div>
           </div>`;
       html += `<div class="settings-group"><h3>Seguridad</h3><div class="card" style="padding-top:6px;padding-bottom:6px">
       ${bioRow}
-      <div class="divider" style="margin:4px 0 10px"></div>
+      <div class="divider" style="margin:0 0 12px"></div>
       <div class="inline-actions" style="margin-top:0">
         <button class="btn btn-sm" onclick="App.openChangePin()">${icon('lock')} Cambiar PIN</button>
         <button class="btn btn-sm" onclick="App.lock()">${icon('lock')} Bloquear ahora</button>

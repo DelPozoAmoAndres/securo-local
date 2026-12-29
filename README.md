@@ -194,22 +194,6 @@ securo-local/
 
 ---
 
-## 🗺️ Ideas for the future
-
-- **Alerts and notifications**: budget warnings, daily allowance reminders and upcoming recurring payments.
-- **Historical charts and net worth**: monthly/yearly evolution, savings rate and spending trends.
-- **Investment analytics**: allocation by sector, region and asset type, plus time-weighted return (TWR), XIRR and a dividend calendar.
-- **Encrypted multi-device sync**: optional end-to-end encrypted sync between phones with no readable server data.
-- **Rules 2.0**: amount conditions, regex matching and a preview before running rules on existing transactions.
-- **Receipt attachments**: photos and PDF receipts attached to transactions and stored encrypted on-device.
-- **Tax summary**: capital gains, dividends and deductible expenses grouped for tax reporting.
-- **Split transactions**: split a single purchase across multiple categories or goals.
-- **More home-screen widgets**: net worth, monthly budget summary and upcoming bills.
-- **FIRE / projections**: savings projections and financial independence calculator.
-- **Broker statement import**: PDF/CSV import for brokers without a direct connector.
-
----
-
 ## ⚖️ License and disclaimer
 
 Released under the **GNU AGPL-3.0**. See [LICENSE](LICENSE).
