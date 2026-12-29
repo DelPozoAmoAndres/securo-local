@@ -422,10 +422,13 @@
 
     const dinfo = C.dailyBudgetInfo(state);
     const savedStat = `<div class="stat-card"><small>Ahorro del mes</small><b class="${sum.net >= 0 ? 'income-text' : 'expense-text'}">${sum.net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(sum.net))}</b></div>`;
-    const dailyStatBtn = (span) => `<button class="stat-card" style="${span ? 'grid-column:1/-1;' : ''}display:flex;align-items:${span ? 'center' : 'flex-start'};justify-content:space-between;gap:8px;text-align:left;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
-      <span><small style="margin:0">Presupuesto diario</small>${span ? '' : '<span class="hint" style="display:block;margin-top:2px">Toca para editar</span>'}</span>
-      <b>${fmtMoney(dinfo.availableToday)}/día</b>
-    </button>`;
+    const dailyStatBtn = (span) => span
+      ? `<button class="stat-card" style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
+          <small style="margin:0">Presupuesto diario</small><b style="white-space:nowrap">${fmtMoney(dinfo.availableToday)}/día</b>
+        </button>`
+      : `<button class="stat-card" style="display:block;text-align:left;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
+          <small>Presupuesto diario</small><b style="white-space:nowrap">${fmtMoney(dinfo.availableToday)}/día</b>
+        </button>`;
     html += `<div class="grid2" style="margin-top:14px">${savedStat}`;
     if (budgets.length) {
       html += `<div class="stat-card"><small>Presupuestos</small><b>${fmtMoney(Math.max(0, totalBudget - totalSpentBudget))} libres</b></div>`;
