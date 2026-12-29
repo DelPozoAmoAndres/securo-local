@@ -318,28 +318,22 @@
   function renderApp() {
     if (!unlocked) return;
     try { if (C.syncDailyBudget(state, C.todayISO())) persist(); } catch (e) { /* no bloquear la UI */ }
-    const titles = { home: 'Inicio', movements: 'Movimientos', budgets: 'Presupuestos', goals: 'Metas', settings: 'Ajustes', daily: 'Presupuesto diario' };
+    const titles = { home: 'Inicio', movements: 'Movimientos', budgets: 'Presupuestos', goals: 'Metas', settings: 'Ajustes' };
     $('#topbar-title').textContent = titles[screen] || 'Securo Local';
     const total = C.totalBalance(state);
     let subtitle = 'Datos cifrados en este dispositivo';
     if (screen === 'home') subtitle = `${C.activeAccounts(state).length} cuenta${C.activeAccounts(state).length === 1 ? '' : 's'} · ${fmtMoney(total)}`;
-    else if (screen === 'daily') {
-      const dinfo = C.dailyBudgetInfo(state);
-      subtitle = dinfo
-        ? (dinfo.ended ? 'Periodo finalizado' : (dinfo.beforeStart ? `Empieza el ${fmtDate(dinfo.startDate)}` : `Disponible hoy ${fmtMoney(dinfo.availableToday)} · quedan ${dinfo.restDays} día${dinfo.restDays === 1 ? '' : 's'}`))
-        : 'Estilo Buckwheat · gasto diario';
-    }
     $('#topbar-sub').textContent = subtitle;
     $('#topbar-actions').innerHTML = `
       <button class="icon-btn" aria-label="Bloquear" onclick="App.lock()">${icon('lock')}</button>`;
     $('#nav-inner').innerHTML = NAV.map(n => {
-      const active = screen === n.id || (screen === 'daily' && n.id === 'budgets');
+      const active = screen === n.id;
       return `<button class="nav-item ${active ? 'active' : ''}" onclick="App.go('${n.id}')">
         ${icon(n.icon)}<span>${n.label}</span>
       </button>`;
     }).join('');
     const fab = $('#fab');
-    const showFab = ['home', 'movements', 'daily'].includes(screen);
+    const showFab = ['home', 'movements'].includes(screen);
     fab.classList.toggle('hidden', !showFab);
     fab.innerHTML = icon('plus');
     fab.onclick = function () { openTxModal(); };
@@ -347,7 +341,6 @@
       : screen === 'movements' ? renderMovements()
       : screen === 'budgets' ? renderBudgets()
       : screen === 'goals' ? renderGoals()
-      : screen === 'daily' ? renderDaily()
       : renderSettings();
     I.translateDom(document.body);
   }
@@ -589,11 +582,11 @@
           <div class="row-icon" style="background:#fff4e0">🌾</div>
           <div class="row-main"><div class="row-title">Presupuesto diario</div><div class="row-sub">Estilo Buckwheat: cuánto puedes gastar hoy</div></div>
         </div>
-        <div class="form-actions" style="margin-top:12px"><button class="btn btn-primary btn-block" onclick="App.go('daily')">Crear presupuesto diario</button></div>
+        <div class="form-actions" style="margin-top:12px"><button class="btn btn-primary btn-block" onclick="App.openDailyBudgetModal()">Crear presupuesto diario</button></div>
       </div>`;
     }
     const avail = info.availableToday;
-    return `<button class="card" style="display:block;width:100%;text-align:left;margin-bottom:14px;font:inherit;color:inherit;cursor:pointer" onclick="App.go('daily')">
+    return `<button class="card" style="display:block;width:100%;text-align:left;margin-bottom:14px;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
       <div style="display:flex;align-items:center;gap:12px">
         <div class="row-icon" style="background:#fff4e0">🌾</div>
         <div class="row-main">
@@ -834,7 +827,6 @@
       C.createDailyBudget(state, { amount, startDate, endDate }, C.todayISO());
       await persist();
       closeModal();
-      screen = 'daily';
       renderApp();
       toast('Presupuesto diario guardado', 'success');
     } catch (e) { toast(e.message || 'Datos no válidos', 'error'); }
@@ -845,7 +837,6 @@
     state.dailyBudget = null;
     await persist();
     closeModal();
-    screen = 'budgets';
     toast('Presupuesto diario borrado');
     renderApp();
   }
