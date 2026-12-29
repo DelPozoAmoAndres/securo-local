@@ -388,6 +388,7 @@
     'Total invertido': 'Total invested', 'Total vendido': 'Total sold', 'Diferencia': 'Difference',
     'aportado neto': 'net contributed', 'retirado neto': 'net withdrawn',
     'Diferencia = invertido − vendido. Positivo: dinero aportado a inversiones este mes; negativo: dinero retirado.': 'Difference = invested − sold. Positive: money contributed to investments this month; negative: money withdrawn.',
+    'Peso en cartera': 'Portfolio weight',
     // Países
     'España': 'Spain', 'Portugal': 'Portugal', 'Francia': 'France', 'Alemania': 'Germany', 'Italia': 'Italy',
     'Países Bajos': 'Netherlands', 'Bélgica': 'Belgium', 'Irlanda': 'Ireland', 'Austria': 'Austria',

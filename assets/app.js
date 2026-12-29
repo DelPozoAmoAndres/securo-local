@@ -1125,33 +1125,35 @@
         <button class="link-btn" onclick="App.syncTradeRepublic()">${icon('refresh')} Sincronizar</button>
       </div>`;
       html += `<div class="card" style="padding:0 16px">`;
-    positions.forEach((p, idx) => {
-      const pnl = C.round2((Number(p.marketValue) || 0) - (Number(p.invested) || 0));
-      const pnlPct = (Number(p.invested) || 0) > 0 ? C.round2((pnl / Number(p.invested)) * 100) : 0;
-      const weight = Math.max(3, Math.min(100, ((Number(p.marketValue) || 0) / totalValue) * 100));
-      const border = idx < positions.length - 1 ? 'border-bottom:1px solid var(--border);' : '';
-      html += `<div style="padding:15px 0;${border}">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
-          <div style="min-width:0">
-            <b style="font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${C.esc(p.name || p.isin)}</b>
-            <div class="hint" style="margin-top:2px">${C.esc(p.isin || '')} · ${C.esc(String(p.type || '').toUpperCase())}</div>
+      positions.forEach((p, idx) => {
+        const pnl = C.round2((Number(p.marketValue) || 0) - (Number(p.invested) || 0));
+        const pnlPct = (Number(p.invested) || 0) > 0 ? C.round2((pnl / Number(p.invested)) * 100) : 0;
+        const weight = Math.max(0, Math.min(100, ((Number(p.marketValue) || 0) / totalValue) * 100));
+        const border = idx < positions.length - 1 ? 'border-bottom:1px solid var(--border);' : '';
+        const up = pnl >= 0;
+        html += `<div style="padding:16px 0;${border}">
+          <div class="pos-head">
+            <div style="min-width:0">
+              <div class="pos-name">${C.esc(p.name || p.isin)}</div>
+              <div class="pos-sub">${C.esc(String(p.type || '').toUpperCase())} · ${C.esc(p.isin || '')}</div>
+            </div>
+            <div class="pos-value">
+              <b>${fmtMoney(p.marketValue)}</b>
+              <span class="pos-change ${up ? '' : 'down'}">${up ? '+' : ''}${fmtMoney(pnl)} · ${up ? '+' : ''}${String(pnlPct).replace('.', ',')} %</span>
+            </div>
           </div>
-          <div style="text-align:right;flex-shrink:0">
-            <b style="font-size:15px;white-space:nowrap">${fmtMoney(p.marketValue)}</b>
-            <div style="margin-top:3px"><span class="badge ${pnl >= 0 ? 'green' : 'red'}">${pnl >= 0 ? '+' : ''}${String(pnlPct).replace('.', ',')} %</span></div>
+          <div class="pos-metrics">
+            <div class="pos-metric"><small>${I.tr('Cantidad')}</small><b>${C.esc(String(p.quantity))}</b></div>
+            <div class="pos-metric"><small>${I.tr('Precio medio')}</small><b>${fmtMoney(p.averageBuyIn)}</b></div>
+            <div class="pos-metric"><small>${I.tr('Precio actual')}</small><b>${fmtMoney(p.price)}</b></div>
+            <div class="pos-metric"><small>${I.tr('Invertido')}</small><b>${fmtMoney(p.invested)}</b></div>
           </div>
-        </div>
-        <div class="hint" style="display:flex;justify-content:space-between;gap:8px;margin-top:10px">
-          <span>${I.tr('Cantidad')} ${C.esc(String(p.quantity))}</span>
-          <span>${I.tr('Precio medio')} ${fmtMoney(p.averageBuyIn)}</span>
-        </div>
-        <div class="hint" style="display:flex;justify-content:space-between;gap:8px;margin-top:3px">
-          <span>${I.tr('Precio actual')} ${fmtMoney(p.price)}</span>
-          <span class="${pnl >= 0 ? 'income-text' : 'expense-text'}" style="font-weight:600">${pnl >= 0 ? '+' : ''}${fmtMoney(pnl)}</span>
-        </div>
-        <div class="bar" style="height:5px;margin-top:9px"><span style="width:${weight}%;background:#4f46e5"></span></div>
-      </div>`;
-    });
+          <div class="pos-weight">
+            <div class="pos-weight-head"><span>${I.tr('Peso en cartera')}</span><b>${weight.toFixed(1).replace('.', ',')} %</b></div>
+            <div class="bar" style="height:5px"><span style="width:${Math.max(weight > 0 ? 2 : 0, weight)}%;background:#4f46e5"></span></div>
+          </div>
+        </div>`;
+      });
       html += `</div>`;
     }
     html += `<div class="section-head">
