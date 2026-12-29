@@ -346,6 +346,36 @@ public class MainActivity extends Activity {
                         if (!allowed) {
                             throw new SecurityException("Host no permitido: " + host);
                         }
+                        if ("api.traderepublic.com".equalsIgnoreCase(host)) {
+                            java.util.Map<String, String> hdrs = new java.util.HashMap<>();
+                            if (headersJson != null && !headersJson.isEmpty() && !"null".equals(headersJson)) {
+                                JSONObject hobj = new JSONObject(headersJson);
+                                Iterator<String> hit = hobj.keys();
+                                while (hit.hasNext()) {
+                                    String hk = hit.next();
+                                    hdrs.put(hk, hobj.getString(hk));
+                                }
+                            }
+                            try {
+                                NativeHttps.Response r = NativeHttps.request(method, urlString, hdrs, bodyString, 20000, 45000);
+                                JSONObject res = new JSONObject();
+                                res.put("ok", r.status >= 200 && r.status < 300);
+                                res.put("status", r.status);
+                                res.put("body", r.body == null ? "" : r.body);
+                                JSONArray ck = new JSONArray();
+                                for (String sc : r.setCookies) ck.put(sc);
+                                res.put("setCookies", ck);
+                                jsResult(callbackId, res.toString());
+                            } catch (Exception tre) {
+                                JSONObject res = new JSONObject();
+                                res.put("ok", false);
+                                res.put("status", 0);
+                                res.put("error", tre.getMessage() == null ? tre.getClass().getSimpleName() : tre.getMessage());
+                                res.put("body", "");
+                                jsResult(callbackId, res.toString());
+                            }
+                            return;
+                        }
                         conn = (HttpURLConnection) url.openConnection();
                         conn.setRequestMethod(method);
                         conn.setConnectTimeout(20000);

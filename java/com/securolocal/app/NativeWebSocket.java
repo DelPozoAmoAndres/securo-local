@@ -37,11 +37,8 @@ class NativeWebSocket {
         String path = uri.getRawPath();
         if (path == null || path.isEmpty()) path = "/";
         if (uri.getRawQuery() != null) path += "?" + uri.getRawQuery();
-        SSLSocketFactory factory = (SSLSocketFactory) SSLSocketFactory.getDefault();
-        SSLSocket s = (SSLSocket) factory.createSocket();
-        s.connect(new InetSocketAddress(host, port), 15000);
+        SSLSocket s = NativeHttps.openTls(host, port, 15000);
         s.setSoTimeout(0);
-        s.startHandshake();
         byte[] keyBytes = new byte[16];
         new SecureRandom().nextBytes(keyBytes);
         String key = android.util.Base64.encodeToString(keyBytes, android.util.Base64.NO_WRAP);
