@@ -440,6 +440,9 @@
     const totalSpentBudget = budgets.reduce((s, b) => s + b.spent, 0);
     const recent = state.transactions.filter(t => !t.groupId).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 6);
     const connections = (state.bank && state.bank.connections) || [];
+    const trCfg = state.tradeRepublic || {};
+    const trConfigured = !!(trCfg.phone && trCfg.pin);
+    const connectionCount = connections.length + (trConfigured ? 1 : 0);
     const expired = connections.some(c => c.status === 'expired');
     const topCats = Object.entries(sum.byCategory).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
     const maxCat = topCats.length ? topCats[0][1] : 1;
@@ -467,14 +470,16 @@
         </div>`;
     }
 
-    if (connections.length) {
-      const lastSync = connections.filter(c => c.lastSyncAt).map(c => c.lastSyncAt).sort().pop();
+    if (connectionCount) {
+      const lastSync = connections.filter(c => c.lastSyncAt).map(c => c.lastSyncAt)
+        .concat(trConfigured && trCfg.lastSyncAt ? [trCfg.lastSyncAt] : [])
+        .sort().pop();
       html += `
         <div class="card" style="margin-top:12px;display:flex;align-items:center;gap:12px">
           <div class="row-icon">${icon('bank')}</div>
           <div class="row-main">
             <div class="row-title">Bancos conectados</div>
-            <div class="row-sub">${connections.length} conexión${connections.length === 1 ? '' : 'es'} · ${lastSync ? 'Última sync: ' + new Date(lastSync).toLocaleDateString(I.locale()) : 'Sin sincronizar'}</div>
+            <div class="row-sub">${connectionCount} conexión${connectionCount === 1 ? '' : 'es'} · ${lastSync ? 'Última sync: ' + new Date(lastSync).toLocaleDateString(I.locale()) : 'Sin sincronizar'}</div>
           </div>
           <button class="btn btn-sm ${expired ? 'btn-danger' : 'btn-primary'}" onclick="App.syncAllBanks()">${expired ? 'Reconectar' : 'Sincronizar'}</button>
         </div>`;
@@ -2698,14 +2703,18 @@
     await runSync(conn, conn.initialDays || 730);
   }
   async function syncAllBanks() {
-    const conns = (state.bank.connections || []).filter(c => c.status !== 'expired');
-    if (!conns.length) {
-      const expired = (state.bank.connections || []).length > 0;
+    const allConns = state.bank.connections || [];
+    const conns = allConns.filter(c => c.status !== 'expired');
+    const trCfg = state.tradeRepublic || {};
+    const trConfigured = !!(trCfg.phone && trCfg.pin);
+    if (!conns.length && !trConfigured) {
+      const expired = allConns.length > 0;
       if (expired) { go('settings'); } else { openConnectBank(); }
       return;
     }
-    showSyncModal('Sincronizando bancos…');
+    showSyncModal('Sincronizando conexiones…');
     let totalAccounts = 0, totalImported = 0, totalLinked = 0;
+    let trImported = 0, trPositions = 0, trSynced = false;
     const errors = [];
     try {
       for (const conn of conns) {
@@ -2719,11 +2728,37 @@
         if (summary.errors) errors.push(...summary.errors);
         await persist();
       }
+      if (trConfigured) {
+        try {
+          const summary = await C.trSync(state, {
+            waitSeconds: 55,
+            onStatus: (t) => setSyncText('Trade Republic: ' + t),
+            onProgress: (t) => setSyncText('Trade Republic: ' + t)
+          });
+          trImported = summary.imported || 0;
+          trPositions = summary.positions || 0;
+          if (summary.errors) errors.push(...summary.errors);
+          trSynced = true;
+          await persist();
+        } catch (e) {
+          const msg = e && (e.message || String(e)) || 'Error desconocido';
+          errors.push('Trade Republic: ' + msg);
+          logEvent('error', 'TR sync: ' + (e && e.stack ? e.stack : msg));
+        }
+      }
       closeModal();
       if (errors.length) {
-        toast(`Sincronizado con avisos: ${errors[0]}`, 'error');
+        openModal('syncResult', `
+          <div class="sheet-head"><h2>Resultado de la sincronización</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
+          <div class="card">
+            <div class="hint-box warn" style="margin-bottom:10px">${errors.map(e => C.esc(e)).join('<br>')}</div>
+            <button class="btn btn-primary btn-block" onclick="App.closeModal()">Entendido</button>
+          </div>`);
       } else {
-        toast(`Sincronizado · ${totalAccounts} cuenta(s), ${totalImported} movimiento(s) nuevo(s)${totalLinked ? `, ${totalLinked} traspaso(s)` : ''}`, 'success');
+        const parts = [];
+        if (conns.length) parts.push(`${totalAccounts} cuenta(s), ${totalImported} movimiento(s) nuevo(s)${totalLinked ? `, ${totalLinked} traspaso(s)` : ''}`);
+        if (trSynced) parts.push(`Trade Republic: ${trImported} movimiento(s), ${trPositions} posición(es)`);
+        toast('Sincronizado · ' + parts.join(' · '), 'success');
       }
       renderApp();
     } catch (e) {

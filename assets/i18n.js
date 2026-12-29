@@ -361,6 +361,7 @@
     'Leyendo cuenta de Trade Republic…': 'Reading Trade Republic account…',
     'Leyendo saldo en efectivo…': 'Reading cash balance…', 'Leyendo cartera…': 'Reading portfolio…',
     'Descargando movimientos…': 'Downloading transactions…', 'Descargando movimientos nuevos…': 'Downloading new transactions…',
+    'Sincronizando conexiones…': 'Syncing connections…',
     'Configura el teléfono y el PIN de Trade Republic': 'Configure your Trade Republic phone and PIN',
     'El teléfono no es válido; escríbelo como +49… o 0…': 'Invalid phone number; enter it as +49… or 0…',
     'Confirma el inicio de sesión en la app de Trade Republic y vuelve a pulsar Sincronizar': 'Confirm the login in the Trade Republic app and press Sync again',
