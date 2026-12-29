@@ -665,19 +665,25 @@
     const res = await httpJson(method, TR_HOST + path, headers, opts.body || null);
     if (!res.ok) logLine('warn', `TR ${method} ${safePath} -> HTTP ${res.status}: ${String(res.text || '').slice(0, 300)}`);
     if (Array.isArray(res.setCookies)) {
-      for (const sc of res.setCookies) {
-        const pair = String(sc || '').split(';')[0];
-        const idx = pair.indexOf('=');
-        if (idx > 0) {
-          const name = pair.slice(0, idx).trim();
-          const value = pair.slice(idx + 1).trim();
-          if (TR_COOKIE_NAMES.has(name)) {
-            if (value) tr.cookies[name] = value;
-            else delete tr.cookies[name];
+      let updated = false;
+      for (const rawSc of res.setCookies) {
+        // Un servidor puede mandar varias cookies en un mismo header separadas por comas.
+        const pieces = String(rawSc || '').split(/,(?=\s*[A-Za-z0-9_\-]+=)/);
+        for (const sc of pieces) {
+          const pair = String(sc || '').split(';')[0];
+          const idx = pair.indexOf('=');
+          if (idx > 0) {
+            const name = pair.slice(0, idx).trim();
+            const value = pair.slice(idx + 1).trim();
+            if (TR_COOKIE_NAMES.has(name)) {
+              updated = true;
+              if (value) tr.cookies[name] = value;
+              else delete tr.cookies[name];
+            }
           }
         }
       }
-      if (res.setCookies.length) logLine('info', 'TR cookies actualizadas: ' + Object.keys(tr.cookies).join(', '));
+      if (updated) logLine('info', 'TR cookies actualizadas: ' + Object.keys(tr.cookies).join(', '));
     }
     return res;
   }
@@ -727,6 +733,13 @@
     }
     if (opts && opts.onStatus) opts.onStatus('Iniciando sesión en Trade Republic…');
     await trLogin(state, opts);
+    // Tras confirmar, refrescar/establecer la sesión web (tr_session / tr_refresh).
+    try {
+      const sess = await trRequest(state, 'GET', '/api/v1/auth/web/session');
+      logLine('info', `TR sesión tras login: HTTP ${sess.status} · cookies: ${Object.keys(tr.cookies || {}).join(', ')}`);
+    } catch (e) {
+      logLine('warn', 'TR no se pudo refrescar la sesión tras login: ' + e.message);
+    }
   }
   function trOpenSocket(state) {
     const tr = state.tradeRepublic;
@@ -871,7 +884,7 @@
     await trEnsureSession(state, opts);
     progress('Leyendo cuenta de Trade Republic…');
     const acctRes = await trRequest(state, 'GET', '/api/v2/auth/account');
-    if (!acctRes.ok) throw new Error(`Trade Republic no devolvió la cuenta (HTTP ${acctRes.status})`);
+    if (!acctRes.ok) throw new Error(`Trade Republic no devolvió la cuenta (HTTP ${acctRes.status}) ${String(acctRes.text || '').slice(0, 160)}`);
     const secAccNo = (acctRes.body && acctRes.body.securitiesAccountNumber) || tr.securitiesAccountNumber;
     if (!secAccNo) throw new Error('Trade Republic no devolvió el número de cuenta de valores');
     tr.securitiesAccountNumber = String(secAccNo);

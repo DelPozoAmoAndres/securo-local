@@ -331,75 +331,90 @@ public class MainActivity extends Activity {
         public void httpRequest(final String callbackId, final String method, final String urlString,
                                 final String headersJson, final String bodyString) {
             io.execute(() -> {
-                HttpURLConnection conn = null;
-                try {
-                    URL url = new URL(urlString);
-                    String host = url.getHost();
-                    if (!"https".equalsIgnoreCase(url.getProtocol())) {
-                        throw new SecurityException("Solo HTTPS");
-                    }
-                    boolean allowed = "api.enablebanking.com".equalsIgnoreCase(host)
-                            || "api.ipify.org".equalsIgnoreCase(host)
-                            || "api.traderepublic.com".equalsIgnoreCase(host);
-                    if (!allowed) {
-                        throw new SecurityException("Host no permitido: " + host);
-                    }
-                    conn = (HttpURLConnection) url.openConnection();
-                    conn.setRequestMethod(method);
-                    conn.setConnectTimeout(20000);
-                    conn.setReadTimeout(45000);
-                    conn.setInstanceFollowRedirects(false);
-                    conn.setRequestProperty("Accept", "application/json");
-                    if (headersJson != null && !headersJson.isEmpty() && !"null".equals(headersJson)) {
-                        JSONObject headers = new JSONObject(headersJson);
-                        Iterator<String> it = headers.keys();
-                        while (it.hasNext()) {
-                            String key = it.next();
-                            String lower = key.toLowerCase();
-                            if (lower.equals("host") || lower.equals("content-length")) continue;
-                            conn.setRequestProperty(key, headers.getString(key));
-                        }
-                    }
-                    if (bodyString != null && !"null".equals(bodyString) && !bodyString.isEmpty()
-                            && !"GET".equalsIgnoreCase(method)) {
-                        byte[] bytes = bodyString.getBytes(StandardCharsets.UTF_8);
-                        conn.setDoOutput(true);
-                        conn.setRequestProperty("Content-Type", "application/json");
-                        conn.setFixedLengthStreamingMode(bytes.length);
-                        try (OutputStream os = conn.getOutputStream()) {
-                            os.write(bytes);
-                        }
-                    }
-                    int status = conn.getResponseCode();
-                    InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
-                    String body = readAll(in);
-                    JSONObject res = new JSONObject();
-                    res.put("ok", status >= 200 && status < 300);
-                    res.put("status", status);
-                    res.put("body", body == null ? "" : body);
+                Exception lastError = null;
+                for (int attempt = 0; attempt < 4; attempt++) {
+                    HttpURLConnection conn = null;
                     try {
-                        JSONArray cookies = new JSONArray();
-                        for (Map.Entry<String, java.util.List<String>> entry : conn.getHeaderFields().entrySet()) {
-                            if (entry.getKey() != null && "Set-Cookie".equalsIgnoreCase(entry.getKey()) && entry.getValue() != null) {
-                                for (String v : entry.getValue()) cookies.put(v);
+                        URL url = new URL(urlString);
+                        String host = url.getHost();
+                        if (!"https".equalsIgnoreCase(url.getProtocol())) {
+                            throw new SecurityException("Solo HTTPS");
+                        }
+                        boolean allowed = "api.enablebanking.com".equalsIgnoreCase(host)
+                                || "api.ipify.org".equalsIgnoreCase(host)
+                                || "api.traderepublic.com".equalsIgnoreCase(host);
+                        if (!allowed) {
+                            throw new SecurityException("Host no permitido: " + host);
+                        }
+                        conn = (HttpURLConnection) url.openConnection();
+                        conn.setRequestMethod(method);
+                        conn.setConnectTimeout(20000);
+                        conn.setReadTimeout(45000);
+                        conn.setInstanceFollowRedirects(false);
+                        conn.setRequestProperty("Accept", "application/json");
+                        if (headersJson != null && !headersJson.isEmpty() && !"null".equals(headersJson)) {
+                            JSONObject headers = new JSONObject(headersJson);
+                            Iterator<String> it = headers.keys();
+                            while (it.hasNext()) {
+                                String key = it.next();
+                                String lower = key.toLowerCase();
+                                if (lower.equals("host") || lower.equals("content-length")) continue;
+                                conn.setRequestProperty(key, headers.getString(key));
                             }
                         }
-                        res.put("setCookies", cookies);
-                    } catch (Exception ignored) {
-                    }
-                    jsResult(callbackId, res.toString());
-                } catch (Exception e) {
-                    try {
+                        if (bodyString != null && !"null".equals(bodyString) && !bodyString.isEmpty()
+                                && !"GET".equalsIgnoreCase(method)) {
+                            byte[] bytes = bodyString.getBytes(StandardCharsets.UTF_8);
+                            conn.setDoOutput(true);
+                            conn.setRequestProperty("Content-Type", "application/json");
+                            conn.setFixedLengthStreamingMode(bytes.length);
+                            try (OutputStream os = conn.getOutputStream()) {
+                                os.write(bytes);
+                            }
+                        }
+                        int status = conn.getResponseCode();
+                        InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                        String body = readAll(in);
                         JSONObject res = new JSONObject();
-                        res.put("ok", false);
-                        res.put("status", 0);
-                        res.put("error", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-                        res.put("body", "");
+                        res.put("ok", status >= 200 && status < 300);
+                        res.put("status", status);
+                        res.put("body", body == null ? "" : body);
+                        try {
+                            JSONArray cookies = new JSONArray();
+                            for (Map.Entry<String, java.util.List<String>> entry : conn.getHeaderFields().entrySet()) {
+                                if (entry.getKey() != null && "Set-Cookie".equalsIgnoreCase(entry.getKey()) && entry.getValue() != null) {
+                                    for (String v : entry.getValue()) cookies.put(v);
+                                }
+                            }
+                            res.put("setCookies", cookies);
+                        } catch (Exception ignored) {
+                        }
                         jsResult(callbackId, res.toString());
-                    } catch (Exception ignored) {
+                        return;
+                    } catch (SecurityException se) {
+                        lastError = se;
+                        break;
+                    } catch (Exception e) {
+                        lastError = e;
+                        boolean retryable = e instanceof java.net.UnknownHostException
+                                || e instanceof java.net.ConnectException
+                                || e instanceof java.net.SocketTimeoutException
+                                || e instanceof java.net.NoRouteToHostException
+                                || (e instanceof java.io.IOException && !(e instanceof java.net.MalformedURLException));
+                        if (!retryable) break;
+                        try { Thread.sleep(500L * (attempt + 1)); } catch (InterruptedException ignored) { break; }
+                    } finally {
+                        if (conn != null) conn.disconnect();
                     }
-                } finally {
-                    if (conn != null) conn.disconnect();
+                }
+                try {
+                    JSONObject res = new JSONObject();
+                    res.put("ok", false);
+                    res.put("status", 0);
+                    res.put("error", lastError == null ? "Error de red" : (lastError.getMessage() == null ? lastError.getClass().getSimpleName() : lastError.getMessage()));
+                    res.put("body", "");
+                    jsResult(callbackId, res.toString());
+                } catch (Exception ignored) {
                 }
             });
         }
