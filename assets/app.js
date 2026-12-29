@@ -452,7 +452,6 @@
           <div class="balance-chip"><small>Ingresos del mes</small><b>+${fmtMoney(sum.income)}</b></div>
           <div class="balance-chip"><small>Gastos del mes</small><b>${sum.expense >= 0 ? '−' : '+'}${fmtMoney(Math.abs(sum.expense))}</b></div>
         </div>
-        ${(() => { const mi = C.investmentMonthSummary(state, ym); if (!mi.netInvested) return ''; return `<div class="hint" style="color:rgba(255,255,255,.78);margin-top:9px">${I.tr(mi.netInvested > 0 ? 'Inversión neta aportada este mes' : 'Inversión neta retirada este mes')}: <b style="color:#fff">${fmtMoney(Math.abs(mi.netInvested))}</b></div>`; })()}
       </div>`;
 
     if (!accounts.length) {
