@@ -4,197 +4,197 @@
 
 <p align="center">
   <a href="https://github.com/DelPozoAmoAndres/securo-local/releases"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white"></a>
-  <img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-1.2.0-0f9d7a?style=for-the-badge">
-  <img alt="Local-first" src="https://img.shields.io/badge/local--first-sin%20servidor-0b3d2e?style=for-the-badge">
-  <img alt="Licencia" src="https://img.shields.io/badge/licencia-AGPL--3.0-blue?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.2.0-0f9d7a?style=for-the-badge">
+  <img alt="Local-first" src="https://img.shields.io/badge/local--first-no%20server-0b3d2e?style=for-the-badge">
+  <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=for-the-badge">
 </p>
 
 <p align="center">
-  <b>Gestor de finanzas personales todo-en-uno para Android.</b><br>
-  El backend vive dentro de la APK, los datos se cifran en tu móvil y puedes conectar tus bancos europeos por Open Banking (PSD2) cuando tú quieras.
+  <b>An all-in-one personal finance app for Android.</b><br>
+  The backend lives inside the APK, your data is encrypted on your phone, and you can connect your European bank accounts through Open Banking (PSD2) whenever you want.
 </p>
 
 <p align="center">
-  <a href="#-qué-hace"><b>Qué hace</b></a> ·
-  <a href="#-cómo-se-instala"><b>Instalación</b></a> ·
-  <a href="#-conectar-bancos-enable-banking"><b>Bancos</b></a> ·
-  <a href="#-seguridad"><b>Seguridad</b></a> ·
-  <a href="#-compilar"><b>Compilar</b></a>
+  <a href="#-what-it-does"><b>What it does</b></a> ·
+  <a href="#-installation"><b>Installation</b></a> ·
+  <a href="#-connect-banks-enable-banking"><b>Banks</b></a> ·
+  <a href="#-security"><b>Security</b></a> ·
+  <a href="#-build"><b>Build</b></a>
 </p>
 
 <p align="center">
-  <img src="docs/preview.svg" alt="Vista previa de Securo Local" width="100%">
+  <img src="docs/preview.svg" alt="Securo Local preview" width="100%">
 </p>
 
 ---
 
-## ✨ Qué hace
+## ✨ What it does
 
 <table>
 <tr>
 <td valign="top" width="50%">
 
-### 🔐 Privacidad primero
-- **Sin servidor, sin cuentas, sin nube.** Todo corre en tu móvil.
-- Bóveda cifrada con **AES-256-GCM** y clave derivada de tu PIN con **PBKDF2-SHA256** (250.000 iteraciones).
-- PIN de 6 dígitos, bloqueo automático tras 2 minutos en segundo plano.
-- Sin publicidad, sin analítica, sin telemetría.
-- Copias de seguridad **cifradas** (`.securobak`) y exportación CSV.
+### 🔐 Privacy first
+- **No server, no accounts, no cloud.** Everything runs on your phone.
+- Vault encrypted with **AES-256-GCM** and a key derived from your PIN using **PBKDF2-SHA256** (250,000 iterations).
+- 6-digit PIN and auto-lock after 2 minutes in the background.
+- No ads, no analytics, no telemetry.
+- **Encrypted backups** (`.securobak`) and CSV export.
 
-### 💸 Finanzas del día a día
-- Cuentas corrientes, ahorro, tarjetas, efectivo e inversión.
-- Gastos, ingresos y **traspasos** entre cuentas.
-- Categorías editables y reglas automáticas de categorización.
-- Presupuestos mensuales por categoría con avisos.
-- Metas de ahorro con progreso y cálculo mensual.
-- Movimientos recurrentes automáticos.
-- Importación de **CSV, OFX y QFX** (sin duplicados).
+### 💸 Everyday finance
+- Checking, savings, credit card, cash and investment accounts.
+- Expenses, income and **transfers** between accounts.
+- Editable categories and automatic categorisation rules.
+- Monthly budgets per category with warning thresholds.
+- Savings goals with progress and monthly contribution estimates.
+- Automatic recurring transactions.
+- Import **CSV, OFX and QFX** files (duplicates skipped).
 
 </td>
 <td valign="top" width="50%">
 
-### 🏦 Bancos europeos (Enable Banking)
-- Sincronización **PSD2 solo lectura** con bancos de España y Europa.
-- Autorización en el navegador del banco; consentimiento con el límite real de cada banco (90–180 días).
-- Importa cuentas, saldos y movimientos, los deduplica y los categoriza solo.
-- Respeta el límite de validez de cada banco (p. ej. 90 días en Trade Republic) y caduca la conexión cuando toca.
-- Extrae el **remitente del Bizum** desde la contraparte o el concepto.
-- Detección automática de traspasos internos y **grupos de movimientos asociados** desplegables.
+### 🏦 European banks (Enable Banking)
+- Read-only **PSD2 sync** with Spanish and European banks.
+- Authorisation in your bank's browser; consent respects each bank's real limit (90–180 days).
+- Imports accounts, balances and transactions, deduplicates and categorises them.
+- Honours each bank's maximum consent validity (e.g. 90 days for Trade Republic).
+- Extracts the **Bizum sender** from the counterparty data or the concept text.
+- Automatic detection of internal transfers and expandable **linked transfer groups**.
 
-### 🌾 Presupuesto diario estilo Buckwheat
-- Presupuesto total para un periodo (mes, viaje, unos días).
-- Calcula automáticamente **cuánto puedes gastar hoy**.
-- Reparte el sobrante entre los días restantes o lo acumula en el día de hoy.
-- Analítica por día, media, día máximo y categorías.
+### 🌾 Buckwheat-style daily budget
+- Set a total budget for a period (a month, a trip, a few days).
+- Automatically calculates **how much you can spend today**.
+- Carry leftover money to the remaining days or add it to today's allowance.
+- Analytics by day, average, highest day and categories.
 
-### 🧮 Calculadoras y widget
-- **Calculadora de hipoteca**: cuota, intereses, entrada, gastos y dinero inicial.
-- **Calculadora de ahorro**: tiempo hasta la meta, interés compuesto y aportación necesaria.
-- **Widget 1×1** «Securo · Gasto en efectivo» para apuntar un gasto en efectivo desde el escritorio.
-- Capturas de pantalla permitidas con aviso tipo toast (detección nativa en Android 14+).
+### 🧮 Calculators and widget
+- **Mortgage calculator**: monthly payment, interest, deposit, purchase costs and upfront cash.
+- **Savings calculator**: time to goal, compound interest and required monthly contribution.
+- **1×1 home-screen widget** «Securo · Gasto en efectivo» to log a cash expense from the launcher.
+- Screenshots allowed with a toast notification (native detection on Android 14+).
 
 </td>
 </tr>
 </table>
 
-### 🧾 Reembolsos y traspasos, bien hechos
+### 🧾 Refunds and transfers, done right
 
-- **Un Bizum de 14 € para Alimentación** puede marcarse con la categoría *Alimentación*: resta del gasto de esa categoría, del total de gastos del mes y del presupuesto. Se muestra como **Reembolso**.
-- **Traspasos internos**: si al sincronizar aparecen un gasto y un ingreso del mismo importe en cuentas distintas con concepto parecido, se fusionan en una sola entrada **Traspaso**, sin `+`/`−`.
-- **Grupos de traspasos**: al crear o editar un movimiento y elegir *Traspaso → Varios asociados*, puedes agrupar 2 o más movimientos (p. ej. un ingreso de 80 €, una transferencia entre cuentas y el gasto de 79,99 €). Se ven como una sola entrada desplegable y cada cuenta conserva su saldo real.
-
----
-
-## 📱 Cómo se instala
-
-1. Descarga la última APK desde **[Releases](https://github.com/DelPozoAmoAndres/securo-local/releases)** o compílala tú mismo (ver [Compilar](#-compilar)).
-2. En Android, permite instalar apps de fuentes desconocidas para tu navegador/gestor de archivos.
-3. Abre la APK e instálala. Requiere **Android 8.0 o superior**.
-4. Al abrirla por primera vez, crea tu **PIN de 6 dígitos**. No se puede recuperar: si lo olvidas necesitarás una copia de seguridad.
-
-> La app está firmada con una clave propia. Las actualizaciones futuras deben firmarse con la misma clave para instalarse encima (el `build.sh` genera una si no existe).
+- A **€14 Bizum for Food** can be assigned to the *Food* category: it reduces that category's spending, the monthly expense total and the budget. It is shown as a **Refund**.
+- **Internal transfers**: when a sync returns an expense and an income of the same amount in different accounts with a similar concept, they are merged into a single **Transfer** entry without `+`/`−`.
+- **Transfer groups**: when creating or editing a movement and choosing *Transfer → Multiple linked*, you can group 2 or more movements (e.g. an €80 incoming Bizum, a transfer between your accounts and a €79.99 purchase). They appear as one expandable entry and each account keeps its real balance.
 
 ---
 
-## 🏦 Conectar bancos (Enable Banking)
+## 📱 Installation
 
-La sincronización bancaria es **opcional** y usa tu propia aplicación de [Enable Banking](https://enablebanking.com) (gratuita para uso personal en modo restringido). No hay credenciales compartidas ni servidores intermedios.
+1. Download the latest APK from **[Releases](https://github.com/DelPozoAmoAndres/securo-local/releases)** or build it yourself (see [Build](#-build)).
+2. On Android, allow installing apps from unknown sources for your browser/file manager.
+3. Open the APK and install it. Requires **Android 8.0 or newer**.
+4. On first launch, create your **6-digit PIN**. It cannot be recovered: if you forget it you will need a backup.
 
-1. Crea una cuenta en [enablebanking.com](https://enablebanking.com/sign-in/) y una aplicación en modo **Production**.
-2. Configura como URL de retorno permitida exactamente:
+> The app is signed with its own key. Future updates must be signed with the same key to install over the existing app (the `build.sh` generates one if none exists).
+
+---
+
+## 🏦 Connect banks (Enable Banking)
+
+Bank sync is **optional** and uses your own [Enable Banking](https://enablebanking.com) application (free for personal use in restricted mode). No shared credentials and no intermediary servers.
+
+1. Create an account at [enablebanking.com](https://enablebanking.com/sign-in/) and register an application in **Production** mode.
+2. Set the allowed redirect URL to exactly:
 
    ```text
    https://localhost:8443/callback
    ```
 
-3. Descarga el archivo **`.pem`** de clave privada (solo se muestra una vez) y copia el **Application ID**.
-4. En modo restringido, vincula tus cuentas desde el panel de Enable Banking.
-5. En la app: **Ajustes → Banco → Configurar Enable Banking**. Pega el Application ID y el contenido del `.pem` y pulsa **Probar conexión**.
-6. **Conectar banco** → elige país e historial → selecciona tu banco → autoriza en el navegador.
-7. Al volver a `https://localhost:8443/callback`, la app levanta un servidor TLS local **solo durante la autorización** en `127.0.0.1:8443`. Acepta el aviso de certificado («Avanzado → Continuar») o pega la URL de retorno a mano en el campo de la app.
+3. Download the **`.pem`** private key file (it is shown only once) and copy the **Application ID**.
+4. In restricted mode, link your accounts from the Enable Banking control panel.
+5. In the app: **Settings → Bank → Configure Enable Banking**. Paste the Application ID and the `.pem` contents, then press **Test connection**.
+6. **Connect bank** → choose country and history → select your bank → authorise in the browser.
+7. When the bank redirects to `https://localhost:8443/callback`, the app starts a local TLS server **only for the authorisation** on `127.0.0.1:8443`. Accept the certificate warning («Advanced → Proceed») or paste the callback URL manually into the app.
 
-### Notas sobre la sincronización
+### Sync notes
 
-- Primera sync: intenta el historial más largo disponible (hasta 2 años); si el banco lo rechaza, reintenta con 90 días.
-- Sincronizaciones siguientes: desde 7 días antes de la última + hasta hoy.
-- Los movimientos pendientes/cancelados no se importan; se deduplican por referencia, importe, fechas y concepto.
-- El saldo de cada cuenta se toma del banco y se ajusta el saldo inicial para que los cálculos coincidan.
-- Algunos bancos exigen cabeceras PSU (`Psu-Ip-Address`, `Psu-User-Agent`); si es el caso, la app consulta tu IP pública a `api.ipify.org` solo en ese momento.
-- **Trade Republic**: su API PSD2 a través de Enable Banking devuelve solo fecha, importe y dirección, sin concepto ni comercio. Por eso sus movimientos aparecen como «Movimiento bancario»; puedes renombrarlos a mano en la app. No es un fallo de la app.
-- Solo conexiones salientes a `api.enablebanking.com` (y `api.ipify.org` si el banco lo exige). No hay servidor entrante permanente.
+- First sync: requests the longest available history (up to 2 years); if the bank rejects it, retries with 90 days.
+- Later syncs: from 7 days before the last sync up to today.
+- Pending/cancelled entries are not imported; transactions are deduplicated by reference, amount, dates and concept.
+- Each account balance is taken from the bank and the opening balance is adjusted so calculations match.
+- Some banks require PSU headers (`Psu-Ip-Address`, `Psu-User-Agent`); when needed, the app looks up your public IP at `api.ipify.org` only at that moment.
+- **Trade Republic**: its PSD2 API through Enable Banking returns only date, amount and direction — no concept or merchant. That is why its entries show up as «Movimiento bancario»; you can rename them manually in the app. This is not an app bug.
+- Only outbound connections to `api.enablebanking.com` (and `api.ipify.org` when the bank requires it). No permanent inbound server.
 
 ---
 
-## 🔐 Seguridad
+## 🔐 Security
 
-| Medida | Detalle |
+| Measure | Detail |
 | --- | --- |
-| Cifrado en reposo | AES-256-GCM; clave derivada del PIN con PBKDF2-SHA256 (250.000 iteraciones) |
-| Almacenamiento | `localStorage` del WebView, dentro del directorio privado de la app |
-| Bloqueo | PIN de 6 dígitos + bloqueo automático tras 2 min en segundo plano |
-| Copias de Android | Desactivadas (`allowBackup=false`, reglas de extracción vacías) |
-| Red | Sin tráfico en claro (`usesCleartextTraffic=false`); solo HTTPS a los hosts permitidos |
-| Contenido | Todo se sirve desde los assets de la APK; nada de CDNs ni recursos remotos |
-| Capturas | Permitidas; toast al hacer una captura (detección nativa en Android 14+) |
-| Permisos | `INTERNET`, `DETECT_SCREEN_CAPTURE` |
+| Encryption at rest | AES-256-GCM; key derived from the PIN with PBKDF2-SHA256 (250,000 iterations) |
+| Storage | WebView `localStorage`, inside the app's private directory |
+| Locking | 6-digit PIN + auto-lock after 2 minutes in the background |
+| Android backups | Disabled (`allowBackup=false`, empty extraction rules) |
+| Network | Cleartext traffic disabled (`usesCleartextTraffic=false`); HTTPS only to allowlisted hosts |
+| Content | Everything is served from the APK assets; no CDNs or remote resources |
+| Screenshots | Allowed; toast when a screenshot is taken (native detection on Android 14+) |
+| Permissions | `INTERNET`, `DETECT_SCREEN_CAPTURE` |
 
-**Límites honestos:** no es una auditoría de seguridad. Un móvil con root, malware con accesibilidad o alguien que conozca tu PIN puede acceder mientras está desbloqueado. Con la banca conectada, Enable Banking y tu banco ven las peticiones de sincronización, como en cualquier Open Banking. Si olvidas el PIN, la bóveda no se puede recuperar sin una copia de seguridad.
+**Honest limits:** this is not a security audit. A rooted phone, malware with accessibility access or someone who knows your PIN can access the app while it is unlocked. With bank sync enabled, Enable Banking and your bank see the sync requests, as with any Open Banking service. If you forget your PIN, the vault cannot be recovered without a backup.
 
 ---
 
-## 🛠️ Compilar
+## 🛠️ Build
 
-Requisitos: JDK 17, Android SDK con `platforms;android-35` y `build-tools;35.0.0`, `openssl`, `keytool`, `aapt2`, `d8`, `apksigner`, `zipalign`. En el `build.sh` se usan las rutas `/opt/jdk` y `/opt/android-sdk` por defecto (puedes cambiarlas con las variables `JAVA_HOME` y `ANDROID_SDK`).
+Requirements: JDK 17, Android SDK with `platforms;android-35` and `build-tools;35.0.0`, `openssl`, `keytool`, `aapt2`, `d8`, `apksigner`, `zipalign`. The `build.sh` defaults to `/opt/jdk` and `/opt/android-sdk` (override with `JAVA_HOME` and `ANDROID_SDK`).
 
 ```bash
 git clone https://github.com/DelPozoAmoAndres/securo-local.git
 cd securo-local
 ./build.sh
-# genera dist/SecuroLocal.apk firmada
+# produces the signed dist/SecuroLocal.apk
 ```
 
-El script genera automáticamente si faltan:
+The script automatically generates the following if missing:
 
-- `assets/callback.p12`: certificado autofirmado para el callback HTTPS local.
-- `keystore/release.p12`: clave de firma local (contraseña por defecto `securolocal2026`, configurable con `KEYSTORE_PASS`).
+- `assets/callback.p12`: self-signed certificate for the local HTTPS callback.
+- `keystore/release.p12`: local signing key (default password `securolocal2026`, configurable with `KEYSTORE_PASS`).
 
-> Si compilas en un móvil ARM64 (como el mío), `aapt2` y `zipalign` de Android son binarios x86_64; se pueden ejecutar con `qemu-x86_64-static -L /usr/x86_64-linux-gnu`. El `build.sh` ya lo hace así.
+> When building on an ARM64 phone, Android's `aapt2` and `zipalign` are x86_64 binaries; they are executed through `qemu-x86_64-static -L /usr/x86_64-linux-gnu`. `build.sh` already does this.
 
 ---
 
-## 📂 Estructura
+## 📂 Project structure
 
 ```text
 securo-local/
 ├── AndroidManifest.xml
-├── build.sh                         # compila recursos, Java, dex, alinea y firma la APK
-├── docs/                            # banner y vista previa del README
+├── build.sh                         # compiles resources, Java, dex, aligns and signs the APK
+├── docs/                            # README banner and preview
 ├── java/com/securolocal/app/
-│   ├── MainActivity.java            # WebView aislado, puente nativo, callback HTTPS local, capturas
-│   ├── CashWidgetProvider.java      # widget 1×1 de gasto en efectivo
-│   ├── ScreenCaptureHelper.java     # detección de capturas del sistema (Android 14+)
+│   ├── MainActivity.java            # isolated WebView, native bridge, local HTTPS callback, screenshots
+│   ├── CashWidgetProvider.java      # 1×1 cash expense widget
+│   ├── ScreenCaptureHelper.java     # system screenshot detection (Android 14+)
 │   └── App.java
 ├── assets/
 │   ├── index.html
 │   ├── styles.css
-│   ├── core.js                      # cifrado, estado, finanzas, CSV/OFX, Enable Banking, Buckwheat, calculadoras
-│   └── app.js                       # interfaz
-└── res/                             # tema, iconos, layout del widget, configuración de red
+│   ├── core.js                      # crypto, state, finance, CSV/OFX, Enable Banking, Buckwheat, calculators
+│   └── app.js                       # UI
+└── res/                             # theme, icons, widget layout, network config
 ```
 
 ---
 
-## 🗺️ Ideas para seguir
+## 🗺️ Ideas for the future
 
-- Conector directo no oficial de Trade Republic (teléfono + PIN + confirmación) para tener comercios reales.
-- Widget del presupuesto diario y notificaciones de gasto.
-- Más agregadores bancarios (Pluggy para Brasil, SimpleFIN).
-- Gráficas históricas y patrimonio neto.
+- Unofficial direct Trade Republic connector (phone + PIN + app confirmation) for real merchant names.
+- Daily budget widget and spending notifications.
+- More bank aggregators (Pluggy for Brazil, SimpleFIN).
+- Historical charts and net worth.
 
 ---
 
-## ⚖️ Licencia y descargo
+## ⚖️ License and disclaimer
 
-Publicado bajo **GNU AGPL-3.0**. Ver [LICENSE](LICENSE).
+Released under the **GNU AGPL-3.0**. See [LICENSE](LICENSE).
 
-Proyecto independiente inspirado en el gestor de finanzas open source [Securo](https://github.com/securo-finance/securo). **No es la app oficial de Securo** ni está afiliado a ella.
+Independent project inspired by the open-source finance manager [Securo](https://github.com/securo-finance/securo). **This is not the official Securo app** and is not affiliated with it.
