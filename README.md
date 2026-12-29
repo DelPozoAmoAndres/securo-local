@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/DelPozoAmoAndres/securo-local/releases"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white"></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.25-0f9d7a?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.0-0f9d7a?style=for-the-badge">
   <img alt="Local-first" src="https://img.shields.io/badge/local--first-no%20server-0b3d2e?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=for-the-badge">
 </p>
@@ -61,10 +61,13 @@
 - Extracts the **Bizum sender** from the counterparty data or the concept text.
 - Automatic detection of internal transfers and expandable **linked transfer groups**.
 
-### 📈 Trade Republic & investments (1.5, beta)
+### 📈 Trade Republic & investments
 - **Direct, unofficial Trade Republic connector** (read-only): phone + PIN + confirmation in the Trade Republic app, ~24 h session, credentials and cookies encrypted on-device.
-- Reads the cash account and transactions with their real titles/subtitles (with sensible fallbacks when a description is missing).
+- Reads the cash account and transactions with their real titles/subtitles (with sensible fallbacks when a description is missing). Sync is incremental: only new movements are downloaded after the first full sync.
 - **Investments tab**: portfolio positions with ISIN, type, quantity, average buy-in, current price, market value, invested amount and unrealized gain/loss.
+- **Monthly result**: compact card showing the month's gain/loss, with a tappable bottom sheet containing invested, sold, realized gain/loss, dividends and interest, portfolio change, official Trade Republic 1M performance and pending sell orders. Month navigation and filters (all / interest / purchases / sales) for investment transactions, grouped by date.
+- Automatic Trade Republic rules for purchases, sales, interest and dividends; investment categories are excluded from regular monthly income/expense, budgets and daily budget.
+- Home **Connected banks** counts Trade Republic as another connection and its **Sync** button syncs Trade Republic together with Enable Banking banks.
 - Use your own Trade Republic account at your own risk; Trade Republic has no official API and may change it at any time. Authenticator-code accounts are not supported. If you already had Trade Republic via Enable Banking, disconnect it to avoid duplicates.
 
 ### 🌾 Buckwheat-style daily budget
@@ -192,9 +195,7 @@ securo-local/
 
 ## 🗺️ Ideas for the future
 
-- Unofficial direct Trade Republic connector (phone + PIN + app confirmation) for real merchant names.
 - Daily budget widget and spending notifications.
-- More bank aggregators (Pluggy for Brazil, SimpleFIN).
 - Historical charts and net worth.
 
 ---
