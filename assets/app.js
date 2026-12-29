@@ -422,25 +422,20 @@
 
     const dinfo = C.dailyBudgetInfo(state);
     const savedStat = `<div class="stat-card"><small>Ahorro del mes</small><b class="${sum.net >= 0 ? 'income-text' : 'expense-text'}">${sum.net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(sum.net))}</b></div>`;
+    const dailyStatBtn = (span) => `<button class="stat-card" style="${span ? 'grid-column:1/-1;' : ''}display:flex;align-items:${span ? 'center' : 'flex-start'};justify-content:space-between;gap:8px;text-align:left;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
+      <span><small style="margin:0">Presupuesto diario</small>${span ? '' : '<span class="hint" style="display:block;margin-top:2px">Toca para editar</span>'}</span>
+      <b>${fmtMoney(dinfo.availableToday)}/día</b>
+    </button>`;
+    html += `<div class="grid2" style="margin-top:14px">${savedStat}`;
     if (budgets.length) {
-      html += `<div class="grid2" style="margin-top:14px">
-        ${savedStat}
-        <div class="stat-card"><small>Presupuestos</small><b>${fmtMoney(Math.max(0, totalBudget - totalSpentBudget))} libres</b></div>
-      </div>`;
+      html += `<div class="stat-card"><small>Presupuestos</small><b>${fmtMoney(Math.max(0, totalBudget - totalSpentBudget))} libres</b></div>`;
+      if (dinfo) html += dailyStatBtn(true);
     } else if (dinfo) {
-      // En Inicio solo la tarjeta pequeña de dos columnas; la tarjeta larga se queda en Presupuestos.
-      html += `<div class="grid2" style="margin-top:14px">
-        ${savedStat}
-        <button class="stat-card" style="text-align:left;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
-          <small>Presupuesto diario</small><b>${fmtMoney(dinfo.availableToday)}/día</b>
-        </button>
-      </div>`;
+      html += dailyStatBtn(false);
     } else {
-      html += `<div class="grid2" style="margin-top:14px">
-        ${savedStat}
-        <div class="stat-card"><small>Presupuestos</small><b>Sin definir</b></div>
-      </div>`;
+      html += `<div class="stat-card"><small>Presupuestos</small><b>Sin definir</b></div>`;
     }
+    html += `</div>`;
 
     if (budgets.length) {
       html += `<div class="section-head"><h2>Presupuestos del mes</h2><button class="link-btn" onclick="App.go('budgets')">Ver todos</button></div>
