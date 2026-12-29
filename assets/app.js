@@ -343,6 +343,14 @@
       : screen === 'goals' ? renderGoals()
       : renderSettings();
     I.translateDom(document.body);
+    updateDailyWidget();
+  }
+  function updateDailyWidget() {
+    try {
+      if (typeof AndroidBridge === 'undefined' || !AndroidBridge.updateDailyWidget) return;
+      const info = C.dailyBudgetInfo(state);
+      AndroidBridge.updateDailyWidget(info ? fmtMoney(info.availableToday) : '—', info ? '1' : '0');
+    } catch (e) { /* widget opcional */ }
   }
 
   // ---------- Inicio ----------
@@ -577,13 +585,14 @@
   function dailyBudgetCardHtml() {
     const info = C.dailyBudgetInfo(state);
     if (!info) {
-      return `<div class="card" style="margin-bottom:14px">
+      return `<button class="card" style="display:block;width:100%;text-align:left;margin-bottom:14px;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
         <div style="display:flex;gap:12px;align-items:center">
           <div class="row-icon" style="background:#fff4e0">🌾</div>
           <div class="row-main"><div class="row-title">Presupuesto diario</div><div class="row-sub">Estilo Buckwheat: cuánto puedes gastar hoy</div></div>
+          <span class="row-chevron">${icon('chevron')}</span>
         </div>
-        <div class="form-actions" style="margin-top:12px"><button class="btn btn-primary btn-block" onclick="App.openDailyBudgetModal()">Crear presupuesto diario</button></div>
-      </div>`;
+        <div class="btn btn-primary btn-block" style="margin-top:12px;pointer-events:none">Crear presupuesto diario</div>
+      </button>`;
     }
     const avail = info.availableToday;
     return `<button class="card" style="display:block;width:100%;text-align:left;margin-bottom:14px;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">

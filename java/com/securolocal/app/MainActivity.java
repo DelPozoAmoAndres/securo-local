@@ -455,6 +455,18 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void updateDailyWidget(final String valueText, final String hasBudget) {
+            try {
+                getSharedPreferences(DailyWidgetProvider.PREFS, MODE_PRIVATE).edit()
+                        .putString(DailyWidgetProvider.KEY_VALUE, valueText == null ? "—" : valueText)
+                        .putString(DailyWidgetProvider.KEY_HAS, hasBudget == null ? "0" : hasBudget)
+                        .apply();
+                runOnUiThread(() -> DailyWidgetProvider.updateAll(MainActivity.this));
+            } catch (Exception ignored) {
+            }
+        }
+
+        @JavascriptInterface
         public String startCallbackServer() {
             if (callbackRunning) return "OK:" + CALLBACK_PORT;
             callbackCaptured = "";
