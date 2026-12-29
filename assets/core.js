@@ -225,6 +225,8 @@
       accounts: [], categories: defaultCategories(), transactions: [], budgets: [], goals: [],
       recurring: [], rules: [],
       dailyBudget: null,
+      investments: { positions: [], lastSyncAt: null, source: 'trade_republic', trTrades: [], trOpenOrders: [], trChart: null, trPerf1m: null, trLedgerComplete: false },
+      tradeRepublic: { phone: '', pin: '', cookies: {}, connected: false, lastSyncAt: null, securitiesAccountNumber: '' },
       bank: { appId: '', privateKeyPem: '', connections: [] },
       meta: {}
     };
@@ -244,14 +246,33 @@
     const out = Object.assign(d, s || {});
     out.settings = Object.assign(d.settings, out.settings || {});
     out.bank = Object.assign({ appId: '', privateKeyPem: '', connections: [] }, out.bank || {});
+    out.investments = Object.assign({ positions: [], lastSyncAt: null, source: 'trade_republic', trTrades: [], trOpenOrders: [], trChart: null, trPerf1m: null, trLedgerComplete: false }, out.investments || {});
+    if (!Array.isArray(out.investments.positions)) out.investments.positions = [];
+    if (!Array.isArray(out.investments.trTrades)) out.investments.trTrades = [];
+    if (!Array.isArray(out.investments.trOpenOrders)) out.investments.trOpenOrders = [];
+    if (out.investments.trChart && typeof out.investments.trChart !== 'object') out.investments.trChart = null;
+    if (out.investments.trPerf1m && typeof out.investments.trPerf1m !== 'object') out.investments.trPerf1m = null;
+    if (typeof out.investments.trLedgerComplete !== 'boolean') out.investments.trLedgerComplete = false;
+    out.tradeRepublic = Object.assign({ phone: '', pin: '', cookies: {}, connected: false, lastSyncAt: null, securitiesAccountNumber: '' }, out.tradeRepublic || {});
+    if (!out.tradeRepublic.cookies || typeof out.tradeRepublic.cookies !== 'object') out.tradeRepublic.cookies = {};
     ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'recurring', 'rules'].forEach(k => {
       if (!Array.isArray(out[k])) out[k] = [];
     });
     if (!Array.isArray(out.bank.connections)) out.bank.connections = [];
     if (!out.categories.length) out.categories = defaultCategories();
     out.meta = out.meta || {};
+    if (!Array.isArray(out.meta.logs)) out.meta.logs = [];
     // Repara monedas ausentes o marcadores ISO como "XXX" que algunos bancos devuelven.
     out.settings.currency = safeCurrency(out.settings.currency, 'EUR');
+    // Migración: separar bien Inversiones (compras, gasto) de Inversiones (ingreso).
+    const invExpCat = out.categories.find(c => c && c.id === 'cat_investment_expense');
+    if (invExpCat) {
+      invExpCat.name = 'Inversiones (compras)';
+      invExpCat.kind = 'expense';
+    }
+    for (const tx of out.transactions) {
+      if (tx && tx.type === 'income' && tx.categoryId === 'cat_investment_expense') tx.categoryId = 'cat_investment';
+    }
     out.settings.language = out.settings.language === 'en' ? 'en' : 'es';
     for (const a of out.accounts) a.currency = safeCurrency(a.currency, out.settings.currency);
     for (const tx of out.transactions) {
@@ -307,10 +328,18 @@
   function monthTransactions(state, ym) {
     return state.transactions.filter(tx => monthOf(tx.date) === ym);
   }
+  function isInvestmentTx(state, tx) {
+    if (!tx) return false;
+    const cid = tx.categoryId;
+    if (cid === 'cat_investment' || cid === 'cat_investment_expense') return true;
+    const c = (state.categories || []).find(x => x.id === cid);
+    return !!(c && /^(inversiones|investments)( \(compras\)| purchases)?$/i.test(normText(c.name).trim()));
+  }
   function monthSummary(state, ym) {
     let income = 0, expense = 0;
     const byCategory = {};
     for (const tx of monthTransactions(state, ym)) {
+      if (isInvestmentTx(state, tx)) continue; // inversiones: fuera de ingresos/gastos corrientes
       const a = Number(tx.amount) || 0;
       if (tx.type === 'income') {
         const cat = state.categories.find(c => c.id === tx.categoryId);
@@ -398,17 +427,287 @@
     [/nomina|sueldo|salario|paga extra/i, 'cat_salary'],
     [/interes|dividendo|rentabilidad|inversion/i, 'cat_investment']
   ];
-  function autoCategorize(state, description, payee) {
+  function ruleMatches(r, description, payee) {
+    if (!r || !r.value || !r.categoryId) return false;
+    const needle = normText(r.value).trim();
+    if (!needle) return false;
+    const test = (raw) => {
+      const hay = normText(raw || '').trim();
+      if (!hay) return false;
+      return r.match === 'equals' ? hay === needle : hay.includes(needle);
+    };
+    if (r.field === 'payee') return test(payee);
+    // "Descripción" busca en la descripción/nota y también en el beneficiario/concepto,
+    // pero comparando cada campo por separado (así "es igual a" funciona con ambos).
+    return test(description) || test(payee);
+  }
+  function investCategoryForType(state, catId, txType) {
+    if (catId !== 'cat_investment' && catId !== 'cat_investment_expense') return catId;
+    if (txType === 'income') {
+      if (catId === 'cat_investment_expense' && state.categories.some(c => c.id === 'cat_investment')) return 'cat_investment';
+      return catId;
+    }
+    if (txType === 'expense') {
+      if (catId === 'cat_investment') {
+        let exp = state.categories.find(c => c.id === 'cat_investment_expense');
+        if (!exp) {
+          exp = { id: 'cat_investment_expense', name: 'Inversiones (compras)', emoji: '📈', color: '#4f46e5', kind: 'expense' };
+          state.categories.push(exp);
+        }
+        return exp.id;
+      }
+    }
+    return catId;
+  }
+  function applyRulesToTransactions(state) {
+    let changed = 0;
+    for (const tx of state.transactions || []) {
+      if (!tx || tx.isGroup || tx.type === 'transfer') continue;
+      for (const r of state.rules || []) {
+        if (!ruleMatches(r, tx.note || '', tx.payee || '')) continue;
+        const cat = state.categories.find(c => c.id === r.categoryId);
+        if (!cat) continue;
+        const target = investCategoryForType(state, cat.id, tx.type);
+        if (tx.categoryId !== target) { tx.categoryId = target; changed++; }
+        break;
+      }
+    }
+    return changed;
+  }
+  function investmentTxKind(state, tx) {
+    if (!isInvestmentTx(state, tx)) return null;
+    const hay = normText(`${tx.payee || ''} ${tx.note || ''}`);
+    if (/zins|interes|dividend/.test(hay)) return 'interest';
+    if (tx.type === 'expense') return 'purchase';
+    if (tx.type === 'income') return 'sale';
+    return null;
+  }
+  function investmentTransactions(state) {
+    return (state.transactions || [])
+      .filter(tx => tx && !tx.isGroup && isInvestmentTx(state, tx))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  }
+  function investmentMonthSummary(state, ym) {
+    const month = ym || todayISO().slice(0, 7);
+    let invested = 0, sold = 0, interest = 0, countInvested = 0, countReturned = 0;
+    for (const tx of state.transactions || []) {
+      if (!tx || tx.isGroup || monthOf(tx.date) !== month) continue;
+      if (!isInvestmentTx(state, tx)) continue;
+      const amt = Math.abs(Number(tx.amount) || 0);
+      if (tx.type === 'expense') { invested += amt; countInvested++; }
+      else if (tx.type === 'income') {
+        const kind = investmentTxKind(state, tx);
+        if (kind === 'interest') interest += amt; else sold += amt;
+        countReturned++;
+      }
+    }
+    invested = round2(invested); sold = round2(sold); interest = round2(interest);
+    const returned = round2(sold + interest);
+    const netInvested = round2(invested - sold);
+    return { month, invested, sold, interest, returned, netInvested, net: netInvested, countInvested, countReturned };
+  }
+  function trLedgerForMonth(trades, ym) {
+    const list = (Array.isArray(trades) ? trades : []).filter(t => t && t.isin && Number(t.quantity) > 0);
+    const sorted = list.slice().sort((a, b) =>
+      String(a.date || '').localeCompare(String(b.date || '')) ||
+      String(a.timestamp || '').localeCompare(String(b.timestamp || '')) ||
+      String(a.id || '').localeCompare(String(b.id || ''))
+    );
+    let units = 0, cost = 0, realized = 0, saleProceeds = 0, costSold = 0;
+    let sellsCount = 0, buysCount = 0, sells = 0, buys = 0, costKnown = true;
+    for (const t of sorted) {
+      const q = Number(t.quantity) || 0, p = Number(t.price) || 0, f = Number(t.fee) || 0, amt = Number(t.amount) || 0;
+      if (q <= 0) continue;
+      if (t.side === 'buy') {
+        const c = (q * p + f) || amt;
+        units += q; cost += c;
+        if (ym && monthOf(t.date) === ym) { buys += amt || c; buysCount++; }
+      } else if (t.side === 'sell') {
+        if (q > units + 0.000001) costKnown = false;
+        const soldQty = units > 0 ? Math.min(q, units) : q;
+        const avg = units > 0 ? cost / units : 0;
+        const c = avg * soldQty;
+        const proceeds = amt || Math.max(0, q * p - f);
+        if (ym && monthOf(t.date) === ym) {
+          realized += proceeds - c; saleProceeds += proceeds; costSold += c; sellsCount++; sells += proceeds;
+        }
+        units = Math.max(0, units - soldQty); cost -= c;
+        if (cost < 0 && cost > -0.01) cost = 0;
+      }
+    }
+    return {
+      realized: round2(realized), saleProceeds: round2(saleProceeds), costSold: round2(costSold),
+      sellsCount, buysCount, buys: round2(buys), sells: round2(sells), hasTrades: list.length > 0, costKnown
+    };
+  }
+  function trParseMaybeNum(v) {
+    if (v == null || v === '') return null;
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    const n = Number(String(v).replace(',', '.'));
+    if (isFinite(n)) return n;
+    const g = trParseGermanNumber(v);
+    return isFinite(g) ? g : null;
+  }
+  function trNormalizeChartPoints(points) {
+    const out = [];
+    for (const p of Array.isArray(points) ? points : []) {
+      if (!p || typeof p !== 'object') continue;
+      let t = p.timestamp ?? p.t ?? p.time ?? p.date;
+      if (typeof t === 'string') t = /^\d+$/.test(t) ? Number(t) : Date.parse(t);
+      if (typeof t !== 'number' || !isFinite(t)) continue;
+      if (t < 1e12) t *= 1000;
+      const netRaw = p.netValue ?? p.net ?? p.securitiesValue ?? (p.value != null && p.cashBalance == null ? p.value : undefined);
+      const net = Number(netRaw);
+      if (!isFinite(net)) continue;
+      const cash = Number(p.cashBalance ?? p.cash ?? 0);
+      const perfRaw = p.performance && typeof p.performance === 'object' ? p.performance : null;
+      const perfAbs = perfRaw ? trParseMaybeNum(perfRaw.absoluteValue ?? perfRaw.absolute) : null;
+      const perfRel = perfRaw ? trParseMaybeNum(perfRaw.relativeValue ?? perfRaw.relative) : null;
+      out.push({ t, net, cash: isFinite(cash) ? cash : 0, perfAbs, perfRel });
+    }
+    out.sort((a, b) => a.t - b.t);
+    const dedup = [];
+    for (const p of out) {
+      if (dedup.length && dedup[dedup.length - 1].t === p.t) dedup[dedup.length - 1] = p;
+      else dedup.push(p);
+    }
+    return dedup;
+  }
+  function trChartMonth(state, ym) {
+    const chart = state && state.investments && state.investments.trChart;
+    const pts = chart && Array.isArray(chart.points) ? chart.points : [];
+    if (!pts.length || !ym) return null;
+    const first = ym + '-01';
+    const next = addMonthsISO(first, 1);
+    let start = null, end = null;
+    for (const p of pts) {
+      if (!p || !isFinite(p.t) || !isFinite(p.net)) continue;
+      const d = trBerlinDate(p.t);
+      if (d < first) { if (!start || p.t >= start.t) start = p; }
+      else if (d < next) { if (!end || p.t >= end.t) end = p; }
+    }
+    if (!start || !end || end.t <= start.t) return null;
+    const perfDelta = (start.perfAbs != null && end.perfAbs != null && isFinite(start.perfAbs) && isFinite(end.perfAbs))
+      ? round2(end.perfAbs - start.perfAbs) : null;
+    return {
+      startNet: Number(start.net), endNet: Number(end.net), startT: start.t, endT: end.t,
+      startDate: trBerlinDate(start.t), endDate: trBerlinDate(end.t), perfDelta,
+      endPerfAbs: end.perfAbs, endPerfRel: end.perfRel
+    };
+  }
+  function parseTrOpenOrder(o, positions) {
+    if (!o || typeof o !== 'object') return null;
+    const status = String(o.status ?? o.state ?? '').toLowerCase();
+    if (status && /(cancel|expired|rejected|filled|executed|done|completed|closed)/.test(status)) return null;
+    const p = o.parameters && typeof o.parameters === 'object' ? o.parameters : {};
+    const isin = String(
+      o.instrumentId || o.isin || (o.instrument && (o.instrument.isin || o.instrument.instrumentId)) || p.instrumentId || ''
+    ).toUpperCase();
+    const sideCandidates = [o.side, o.direction, o.orderSide, o.orderDirection, p.type, p.side, o.type, o.orderType]
+      .filter(Boolean).map(v => String(v).toLowerCase());
+    let side = '';
+    for (const c of sideCandidates) {
+      if (/sell|verkauf|short/.test(c)) { side = 'sell'; break; }
+      if (/buy|kauf|long/.test(c)) { side = 'buy'; break; }
+    }
+    if (!side) {
+      if (o.isSell === true || o.sell === true) side = 'sell';
+      else if (o.isSell === false || o.sell === false) side = 'buy';
+    }
+    if (!side) return null;
+    const qty = Number(o.size ?? o.quantity ?? o.units ?? o.amount ?? p.size ?? 0) || 0;
+    const priceRaw = o.limit ?? o.limitPrice ?? o.stop ?? o.stopPrice ?? o.triggerPrice ?? o.price ?? p.limit ?? p.stop ?? p.price ?? null;
+    let price = typeof priceRaw === 'string' ? trParseGermanNumber(priceRaw) : Number(priceRaw);
+    if (!isFinite(price) || price <= 0) price = null;
+    const pos = (positions || []).find(x => x && x.isin === isin);
+    if (price == null && pos) price = Number(pos.price) || Number(pos.averageBuyIn) || null;
+    let estimated = Number(o.estimatedValue ?? o.value ?? o.amountValue ?? 0);
+    if (!isFinite(estimated) || estimated <= 0) estimated = qty > 0 && price > 0 ? qty * price : 0;
+    return {
+      id: String(o.id ?? o.orderId ?? o.uuid ?? ''), isin,
+      name: trCleanText(o.name || o.instrumentName || (o.instrument && (o.instrument.name || o.instrument.shortName)) || (pos && pos.name) || isin || 'Trade Republic', 200),
+      side, quantity: qty, price: price || 0, estimatedValue: round2(estimated),
+      status: String(o.status ?? o.state ?? ''), mode: String(o.mode ?? o.orderType ?? p.mode ?? o.type ?? ''),
+      createdAt: o.createdAt ?? o.timestamp ?? o.validUntil ?? null
+    };
+  }
+  function investmentMonthPerformance(state, ym) {
+    const month = ym || todayISO().slice(0, 7);
+    const summary = investmentMonthSummary(state, month);
+    const inv = (state && state.investments) || {};
+    const trades = Array.isArray(inv.trTrades) ? inv.trTrades : [];
+    const ledger = trLedgerForMonth(trades, month);
+    let realized = null;
+    if (summary.sold === 0 && ledger.sellsCount === 0) realized = 0;
+    else if (ledger.sellsCount > 0 && ledger.costKnown) realized = ledger.realized;
+    const chart = trChartMonth(state, month);
+    let securitiesPnl = null;
+    if (chart) {
+      if (chart.perfDelta != null) {
+        // Rendimiento absoluto oficial de Trade Republic (incluye dividendos, comisiones e impuestos).
+        securitiesPnl = round2(chart.perfDelta - summary.interest);
+      } else {
+        // Sin campo performance: valor final − valor inicial − compras + ventas.
+        securitiesPnl = round2(chart.endNet - chart.startNet - summary.invested + summary.sold);
+      }
+    }
+    const interest = summary.interest;
+    let unrealized = null;
+    let result;
+    if (securitiesPnl != null) {
+      result = round2(securitiesPnl + interest);
+      if (realized != null) unrealized = round2(securitiesPnl - realized);
+    } else {
+      result = round2((realized || 0) + interest);
+    }
+    const openOrders = Array.isArray(inv.trOpenOrders) ? inv.trOpenOrders : [];
+    const pendingSells = openOrders.filter(o => o && o.side === 'sell');
+    const pendingSellValue = round2(pendingSells.reduce((s, o) => s + (Number(o.estimatedValue) || 0), 0));
+    const perf1m = inv.trPerf1m && inv.trPerf1m.absolute != null && isFinite(Number(inv.trPerf1m.absolute))
+      ? { absolute: round2(Number(inv.trPerf1m.absolute)), relative: trParseMaybeNum(inv.trPerf1m.relative), at: inv.trPerf1m.at || null }
+      : null;
+    return {
+      month, invested: summary.invested, sold: summary.sold, interest,
+      realized, unrealized, securitiesPnl, result,
+      chartAvailable: !!chart, hasLedger: ledger.hasTrades, perf1m,
+      pendingSellValue, pendingSellCount: pendingSells.length, pendingSells
+    };
+  }
+  const TR_AUTO_RULES = ['Limit-Buy-Order', 'Tilgung', 'Verkaufsorder', 'Kauforder', 'Zinsen', 'Dividende', 'Dividend'];
+  function ensureTradeRepublicRules(state) {
+    if (!Array.isArray(state.rules)) state.rules = [];
+    if (!Array.isArray(state.categories)) state.categories = [];
+    let cat = state.categories.find(c => c.id === 'cat_investment_expense');
+    if (!cat) {
+      cat = state.categories.find(c => c.kind === 'expense' && /^(inversiones|investments)$/i.test(normText(c.name).trim()));
+    }
+    if (!cat) {
+      cat = { id: 'cat_investment_expense', name: 'Inversiones (compras)', emoji: '📈', color: '#4f46e5', kind: 'expense' };
+      state.categories.push(cat);
+    } else if (cat.id === 'cat_investment_expense') {
+      cat.name = 'Inversiones (compras)';
+      cat.kind = 'expense';
+    }
+    let created = 0;
+    for (const term of TR_AUTO_RULES) {
+      const nterm = normText(term);
+      const exists = state.rules.some(r => r && r.field === 'description' && r.match === 'contains' && normText(r.value).trim() === nterm);
+      if (exists) continue;
+      state.rules.push({
+        id: randomId('rule'), field: 'description', match: 'contains',
+        value: term, categoryId: cat.id, auto: true, source: 'trade_republic'
+      });
+      created++;
+    }
+    return created;
+  }
+  function autoCategorize(state, description, payee, txType) {
     const hay = normText(`${description || ''} ${payee || ''}`);
     if (!hay.trim()) return null;
     for (const r of state.rules || []) {
-      if (!r.value || !r.categoryId) continue;
-      const needle = normText(r.value);
-      const ok = r.match === 'equals' ? hay.trim() === needle : hay.includes(needle);
-      if (ok) {
-        const cat = state.categories.find(c => c.id === r.categoryId);
-        if (cat) return cat.id;
-      }
+      if (!ruleMatches(r, description || '', payee || '')) continue;
+      const cat = state.categories.find(c => c.id === r.categoryId);
+      if (cat) return investCategoryForType(state, cat.id, txType || 'expense');
     }
     for (const [re, cid] of BUILTIN_RULES) {
       if (re.test(hay)) {
@@ -431,6 +730,7 @@
     return Math.max(0, dayDiff(a, b) + 1);
   }
   function netExpenseOfTx(state, tx) {
+    if (isInvestmentTx(state, tx)) return 0;
     const amt = Math.abs(Number(tx.amount) || 0);
     if (!amt) return 0;
     if (tx.type === 'expense') return amt;
@@ -539,6 +839,744 @@
       avgPerDay: elapsed.length ? round2(info.totalSpent / elapsed.length) : 0,
       spendDaysCount: withSpend.length
     };
+  }
+
+  // ---------- Trade Republic: conector directo no oficial (solo lectura) ----------
+  // Protocolo basado en pytr y securo-trade-republic (MIT).
+  const TR_HOST = 'https://api.traderepublic.com';
+  const TR_WS_URL = 'wss://api.traderepublic.com';
+  const TR_USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36';
+  const TR_APP_VERSION = '2.2631.13';
+  const TR_WS_CONNECT = { locale: 'de', platformId: 'webtrading', platformVersion: 'chrome - 146.0.0.0', clientId: 'app.traderepublic.com', clientVersion: '5582' };
+  const TR_ALLOWED = new Set(['cash', 'compactPortfolioByType', 'timelineTransactions', 'timelineActivityLog', 'timelineDetailV2', 'instrument', 'ticker', 'orders']);
+  const TR_COOKIE_NAMES = new Set(['tr_session', 'tr_refresh', 'tr_device', 'tr_claims', 'tr_external_id', 'JSESSIONID']);
+  const TR_LOGIN_ERRORS = {
+    PROCESS_GONE: 'la solicitud de inicio de sesión ha caducado',
+    ALREADY_PROCESSED: 'la solicitud fue rechazada o ya se usó',
+    NOT_FOUND: 'Trade Republic no conoce esta solicitud',
+    TOO_MANY_REQUESTS: 'demasiados intentos; espera antes de reintentar',
+    AUTHENTICATION_ERROR: 'teléfono o PIN no aceptados'
+  };
+  const TR_EVENT_LABELS = {
+    CARD_TRANSACTION: 'Pago con tarjeta',
+    BANK_TRANSACTION_INCOMING: 'Transferencia recibida',
+    BANK_TRANSACTION_OUTGOING: 'Transferencia enviada',
+    ORDER_EXECUTED: 'Orden ejecutada',
+    TRADING_TRADE_EXECUTED: 'Operación ejecutada',
+    TRADING_SAVINGSPLAN_EXECUTED: 'Plan de ahorro ejecutado',
+    SAVINGS_PLAN_EXECUTED: 'Plan de ahorro ejecutado',
+    INTEREST_PAYOUT: 'Intereses',
+    INTEREST_PAYOUT_CREATED: 'Intereses',
+    DIVIDEND: 'Dividendo',
+    TAX_OPTIMIZATION: 'Optimización fiscal'
+  };
+  function normalizeTrPhone(raw) {
+    let digits = String(raw || '').replace(/[\s()./-]/g, '');
+    if (digits.startsWith('00')) digits = '+' + digits.slice(2);
+    else if (digits.startsWith('0')) digits = '+49' + digits.slice(1);
+    if (!/^\+[1-9][0-9]{6,14}$/.test(digits)) throw new Error('El teléfono no es válido; escríbelo como +49… o 0…');
+    return digits;
+  }
+  function applyTrDelta(previous, delta) {
+    let i = 0, result = '';
+    for (const diff of String(delta || '').split('\t')) {
+      if (!diff) continue;
+      const sign = diff[0], rest = diff.slice(1);
+      if (sign === '+') result += decodeURIComponent(rest.replace(/\+/g, ' ')).trim();
+      else if (sign === '-' || sign === '=') {
+        if (sign === '=') result += previous.slice(i, i + parseInt(rest, 10));
+        i += parseInt(rest, 10);
+      } else throw new Error('Trade Republic envió una actualización que no se puede leer');
+    }
+    return result;
+  }
+  function trDeviceInfo(phone) {
+    const deviceId = trSha512('securo-trade-republic|' + phone);
+    const device = {
+      stableDeviceId: deviceId, browser: 'Chrome', browserVersion: '146.0.0.0',
+      os: 'Linux', osVersion: '', timezone: 'Europe/Berlin', timezoneOffset: -60,
+      screen: '1920x1080x24', preferredLanguages: ['de'], numberOfCores: 4
+    };
+    return bytesToB64(te().encode(JSON.stringify(device)));
+  }
+  function trSha512(str) {
+    // SHA-512 síncrono mínimo (solo para derivar el device id; no se usa para secretos)
+    const K = [
+      0x428a2f98d728ae22n,0x7137449123ef65cdn,0xb5c0fbcfec4d3b2fn,0xe9b5dba58189dbbcn,0x3956c25bf348b538n,0x59f111f1b605d019n,0x923f82a4af194f9bn,0xab1c5ed5da6d8118n,
+      0xd807aa98a3030242n,0x12835b0145706fben,0x243185be4ee4b28cn,0x550c7dc3d5ffb4e2n,0x72be5d74f27b896fn,0x80deb1fe3b1696b1n,0x9bdc06a725c71235n,0xc19bf174cf692694n,
+      0xe49b69c19ef14ad2n,0xefbe4786384f25e3n,0x0fc19dc68b8cd5b5n,0x240ca1cc77ac9c65n,0x2de92c6f592b0275n,0x4a7484aa6ea6e483n,0x5cb0a9dcbd41fbd4n,0x76f988da831153b5n,
+      0x983e5152ee66dfabn,0xa831c66d2db43210n,0xb00327c898fb213fn,0xbf597fc7beef0ee4n,0xc6e00bf33da88fc2n,0xd5a79147930aa725n,0x06ca6351e003826fn,0x142929670a0e6e70n,
+      0x27b70a8546d22ffcn,0x2e1b21385c26c926n,0x4d2c6dfc5ac42aedn,0x53380d139d95b3dfn,0x650a73548baf63den,0x766a0abb3c77b2a8n,0x81c2c92e47edaee6n,0x92722c851482353bn,
+      0xa2bfe8a14cf10364n,0xa81a664bbc423001n,0xc24b8b70d0f89791n,0xc76c51a30654be30n,0xd192e819d6ef5218n,0xd69906245565a910n,0xf40e35855771202an,0x106aa07032bbd1b8n,
+      0x19a4c116b8d2d0c8n,0x1e376c085141ab53n,0x2748774cdf8eeb99n,0x34b0bcb5e19b48a8n,0x391c0cb3c5c95a63n,0x4ed8aa4ae3418acbn,0x5b9cca4f7763e373n,0x682e6ff3d6b2b8a3n,
+      0x748f82ee5defb2fcn,0x78a5636f43172f60n,0x84c87814a1f0ab72n,0x8cc702081a6439ecn,0x90befffa23631e28n,0xa4506cebde82bde9n,0xbef9a3f7b2c67915n,0xc67178f2e372532bn,
+      0xca273eceea26619cn,0xd186b8c721c0c207n,0xeada7dd6cde0eb1en,0xf57d4f7fee6ed178n,0x06f067aa72176fban,0x0a637dc5a2c898a6n,0x113f9804bef90daen,0x1b710b35131c471bn,
+      0x28db77f523047d84n,0x32caab7b40c72493n,0x3c9ebe0a15c9bebcn,0x431d67c49c100d4cn,0x4cc5d4becb3e42b6n,0x597f299cfc657e2an,0x5fcb6fab3ad6faecn,0x6c44198c4a475817n
+    ];
+    const rotr = (x, n) => ((x >> n) | (x << (64n - n))) & 0xffffffffffffffffn;
+    const bytes = te().encode(String(str));
+    const bitLen = BigInt(bytes.length) * 8n;
+    const padded = new Uint8Array(((bytes.length + 17 + 127) >> 7) << 7);
+    padded.set(bytes); padded[bytes.length] = 0x80;
+    const dv = new DataView(padded.buffer);
+    dv.setBigUint64(padded.length - 8, bitLen);
+    const H = [0x6a09e667f3bcc908n,0xbb67ae8584caa73bn,0x3c6ef372fe94f82bn,0xa54ff53a5f1d36f1n,0x510e527fade682d1n,0x9b05688c2b3e6c1fn,0x1f83d9abfb41bd6bn,0x5be0cd19137e2179n];
+    const w = new Array(80);
+    for (let off = 0; off < padded.length; off += 128) {
+      for (let i = 0; i < 16; i++) w[i] = dv.getBigUint64(off + i * 8);
+      for (let i = 16; i < 80; i++) {
+        const s0 = rotr(w[i-15], 1n) ^ rotr(w[i-15], 8n) ^ (w[i-15] >> 7n);
+        const s1 = rotr(w[i-2], 19n) ^ rotr(w[i-2], 61n) ^ (w[i-2] >> 6n);
+        w[i] = (w[i-16] + s0 + w[i-7] + s1) & 0xffffffffffffffffn;
+      }
+      let [a,b,c,d,e,f,g,h] = H;
+      for (let i = 0; i < 80; i++) {
+        const S1 = rotr(e, 14n) ^ rotr(e, 18n) ^ rotr(e, 41n);
+        const ch = (e & f) ^ ((~e & 0xffffffffffffffffn) & g);
+        const t1 = (h + S1 + ch + K[i] + w[i]) & 0xffffffffffffffffn;
+        const S0 = rotr(a, 28n) ^ rotr(a, 34n) ^ rotr(a, 39n);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) & 0xffffffffffffffffn;
+        h = g; g = f; f = e; e = (d + t1) & 0xffffffffffffffffn;
+        d = c; c = b; b = a; a = (t1 + t2) & 0xffffffffffffffffn;
+      }
+      H[0]=(H[0]+a)&0xffffffffffffffffn; H[1]=(H[1]+b)&0xffffffffffffffffn; H[2]=(H[2]+c)&0xffffffffffffffffn; H[3]=(H[3]+d)&0xffffffffffffffffn;
+      H[4]=(H[4]+e)&0xffffffffffffffffn; H[5]=(H[5]+f)&0xffffffffffffffffn; H[6]=(H[6]+g)&0xffffffffffffffffn; H[7]=(H[7]+h)&0xffffffffffffffffn;
+    }
+    return H.map(x => x.toString(16).padStart(16, '0')).join('');
+  }
+  async function trRequest(state, method, path, opts) {
+    opts = opts || {};
+    const tr = state.tradeRepublic;
+    const headers = Object.assign({
+      'User-Agent': TR_USER_AGENT, Accept: 'application/json', 'Accept-Language': 'de'
+    }, opts.headers || {});
+    const cookieStr = Object.entries(tr.cookies || {}).map(([k, v]) => `${k}=${v}`).join('; ');
+    if (cookieStr) headers.Cookie = cookieStr;
+    const safePath = path.split('?')[0].replace(/processes\/[^/]+/, 'processes/{id}');
+    logLine('info', `TR ${method} ${safePath}`);
+    const res = await httpJson(method, TR_HOST + path, headers, opts.body || null);
+    if (!res.ok) logLine('warn', `TR ${method} ${safePath} -> HTTP ${res.status}: ${String(res.text || '').slice(0, 300)}`);
+    if (Array.isArray(res.setCookies)) {
+      let updated = false;
+      for (const rawSc of res.setCookies) {
+        // Un servidor puede mandar varias cookies en un mismo header separadas por comas.
+        const pieces = String(rawSc || '').split(/,(?=\s*[A-Za-z0-9_\-]+=)/);
+        for (const sc of pieces) {
+          const pair = String(sc || '').split(';')[0];
+          const idx = pair.indexOf('=');
+          if (idx > 0) {
+            const name = pair.slice(0, idx).trim();
+            const value = pair.slice(idx + 1).trim();
+            if (TR_COOKIE_NAMES.has(name)) {
+              updated = true;
+              if (value) tr.cookies[name] = value;
+              else delete tr.cookies[name];
+            }
+          }
+        }
+      }
+      if (updated) logLine('info', 'TR cookies actualizadas: ' + Object.keys(tr.cookies).join(', '));
+    }
+    return res;
+  }
+  function trLoginError(res) {
+    try {
+      const code = res.body.errors[0].errorCode;
+      return 'Trade Republic rechazó el inicio de sesión: ' + (TR_LOGIN_ERRORS[code] || String(code).slice(0, 40));
+    } catch (e) {
+      return `Trade Republic rechazó el inicio de sesión (HTTP ${res.status})`;
+    }
+  }
+  function sleepMs(ms) { return new Promise(r => setTimeout(r, ms)); }
+  async function trLogin(state, opts) {
+    const tr = state.tradeRepublic;
+    tr.cookies = {};
+    const headers = {
+      'X-TR-Device-Info': trDeviceInfo(tr.phone), 'X-TR-App-Version': TR_APP_VERSION,
+      'X-Tr-Platform': 'web-pro', 'Accept-Language': 'de'
+    };
+    const res = await trRequest(state, 'POST', '/api/v2/auth/web/login', { headers, body: { phoneNumber: tr.phone, pin: tr.pin } });
+    if (res.status === 401 || res.status === 403 || (res.status >= 400 && res.status < 500 && res.status !== 429)) throw new Error(trLoginError(res));
+    if (!res.ok) { const msg = trLoginError(res); logLine('error', msg); throw new Error(msg); }
+    logLine('info', 'TR login iniciado; esperando confirmación en la app');
+    const processId = res.body && res.body.processId;
+    if (!processId || !/^[A-Za-z0-9-]{1,64}$/.test(String(processId))) throw new Error('Trade Republic no inició la confirmación de acceso');
+    const deadline = Date.now() + ((opts && opts.waitSeconds) || 55) * 1000;
+    if (opts && opts.onStatus) opts.onStatus('Esperando confirmación en la app de Trade Republic…');
+    while (true) {
+      let process;
+      try {
+        process = await trRequest(state, 'GET', `/api/v2/auth/web/login/processes/${encodeURIComponent(processId)}`, { headers });
+      } catch (e) {
+        // El polling es idempotente: un fallo puntual de red/DNS no debe abortar el login.
+        logLine('warn', 'TR polling sin red, reintentando: ' + (e && e.message ? e.message : e));
+        if (Date.now() >= deadline) throw new Error('No se pudo comprobar la confirmación en Trade Republic: ' + (e && e.message ? e.message : e));
+        await sleepMs(2500);
+        continue;
+      }
+      if (!process.ok) {
+        if ((process.status === 429 || process.status >= 500) && Date.now() < deadline) {
+          logLine('warn', `TR polling HTTP ${process.status}, reintentando`);
+          await sleepMs(2500);
+          continue;
+        }
+        throw new Error(trLoginError(process));
+      }
+      const body = process.body || {};
+      if (body.requiredAction === 'AUTHENTICATOR_VERIFICATION') throw new Error('Esta cuenta usa código de autenticador; solo se admite confirmación en la app de Trade Republic');
+      const status = body.status;
+      if (status === 'CONFIRMED' || status === 'COMPLETED') { logLine('info', 'TR login confirmado'); return; }
+      if (status !== 'PENDING') throw new Error('El inicio de sesión no se confirmó en la app de Trade Republic');
+      if (Date.now() >= deadline) throw new Error('Confirma el inicio de sesión en la app de Trade Republic y vuelve a pulsar Sincronizar');
+      await sleepMs(2000);
+    }
+  }
+  async function trEnsureSession(state, opts) {
+    const tr = state.tradeRepublic;
+    if (!tr.phone || !tr.pin) throw new Error('Configura el teléfono y el PIN de Trade Republic');
+    if (Object.keys(tr.cookies || {}).length) {
+      const res = await trRequest(state, 'GET', '/api/v1/auth/web/session');
+      if (res.ok) return;
+      if (res.status !== 401 && res.status !== 403) throw new Error(`Trade Republic no renovó la sesión (HTTP ${res.status})`);
+    }
+    if (opts && opts.onStatus) opts.onStatus('Iniciando sesión en Trade Republic…');
+    await trLogin(state, opts);
+    // Tras confirmar, refrescar/establecer la sesión web (tr_session / tr_refresh).
+    try {
+      const sess = await trRequest(state, 'GET', '/api/v1/auth/web/session');
+      logLine('info', `TR sesión tras login: HTTP ${sess.status} · cookies: ${Object.keys(tr.cookies || {}).join(', ')}`);
+    } catch (e) {
+      logLine('warn', 'TR no se pudo refrescar la sesión tras login: ' + e.message);
+    }
+  }
+  function trOpenSocket(state) {
+    const tr = state.tradeRepublic;
+    const cookieStr = Object.entries(tr.cookies || {}).map(([k, v]) => `${k}=${v}`).join('; ');
+    if (typeof AndroidBridge !== 'undefined' && AndroidBridge.setCookiesForUrl) {
+      try { AndroidBridge.setCookiesForUrl(TR_HOST, cookieStr); } catch (e) { /* continuar */ }
+    }
+    logLine('info', 'TR WebSocket conectando…');
+    return new Promise((resolve, reject) => {
+      let ws;
+      try {
+        const headers = { 'Cookie': cookieStr, 'User-Agent': TR_USER_AGENT };
+        ws = createSocket(TR_WS_URL, headers);
+      } catch (e) { logLine('error', 'TR WebSocket: ' + e.message); reject(new Error('No se pudo abrir WebSocket con Trade Republic')); return; }
+      let connected = false;
+      const timer = setTimeout(() => { if (!connected) { try { ws.close(); } catch (e) {} reject(new Error('Tiempo de espera conectando con Trade Republic')); } }, 15000);
+      ws.__handlers = new Map();
+      ws.__nextId = 1;
+      ws.onopen = () => { ws.send('connect 31 ' + JSON.stringify(TR_WS_CONNECT)); };
+      ws.onmessage = (ev) => {
+        const msg = String(ev.data);
+        if (!connected) {
+          clearTimeout(timer);
+          if (msg === 'connected') { connected = true; logLine('info', 'TR WebSocket conectado'); resolve(ws); }
+          else {
+            const detail = msg ? ': ' + String(msg).slice(0, 120) : '';
+            logLine('error', 'TR WebSocket rechazado' + detail);
+            try { ws.close(); } catch (e) {}
+            reject(new Error('Trade Republic rechazó la conexión WebSocket' + detail));
+          }
+          return;
+        }
+        const first = msg.indexOf(' ');
+        if (first <= 0) return;
+        const id = msg.slice(0, first);
+        const handler = ws.__handlers.get(id);
+        if (handler) handler(msg.slice(first + 1));
+      };
+      ws.onerror = (e) => {
+        const detail = (e && e.message) || ws.__lastError || '';
+        logLine('error', 'TR WebSocket error: ' + detail);
+        if (!connected) { clearTimeout(timer); reject(new Error('No se pudo conectar con Trade Republic' + (detail ? ': ' + detail : ''))); }
+      };
+      ws.onclose = (e) => {
+        if (!connected) { clearTimeout(timer); reject(new Error('Trade Republic cerró la conexión' + (e && e.reason ? ': ' + e.reason : ''))); }
+      };
+    });
+  }
+  function trRead(ws, kind, payload, timeoutMs) {
+    if (!TR_ALLOWED.has(kind)) return Promise.reject(new Error(`${kind} no es una lectura permitida`));
+    return new Promise((resolve, reject) => {
+      const id = String(ws.__nextId++);
+      let previous = null, done = false;
+      const cleanup = (err, data) => {
+        if (done) return; done = true;
+        clearTimeout(timer); ws.__handlers.delete(id);
+        try { ws.send('unsub ' + id); } catch (e) {}
+        if (err) reject(err); else resolve(data);
+      };
+      const timer = setTimeout(() => { logLine('error', `TR timeout leyendo ${kind}`); cleanup(new Error(`Trade Republic no respondió a ${kind} a tiempo`)); }, timeoutMs || 20000);
+      ws.__handlers.set(id, (rest) => {
+        const sp = rest.indexOf(' ');
+        const code = sp >= 0 ? rest.slice(0, sp) : rest;
+        const body = sp >= 0 ? rest.slice(sp + 1) : '';
+        if (code === 'A') previous = body;
+        else if (code === 'D' && previous != null) { try { previous = applyTrDelta(previous, body); } catch (e) { cleanup(e); return; } }
+        else if (code === 'E') { cleanup(new Error(`Trade Republic rechazó ${kind}`)); return; }
+        else return;
+        try { cleanup(null, previous ? JSON.parse(previous) : {}); } catch (e) { cleanup(new Error(`Trade Republic envió ${kind} ilegible`)); }
+      });
+      try { ws.send(`sub ${id} ${JSON.stringify(Object.assign({}, payload || {}, { type: kind }))}`); }
+      catch (e) { cleanup(new Error('Conexión con Trade Republic cerrada')); }
+    });
+  }
+  function trBerlinDate(timestamp) {
+    const d = new Date(timestamp);
+    if (isNaN(d.getTime())) return todayISO();
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+    } catch (e) { return todayISO(d); }
+  }
+  function trCleanText(v, size) {
+    return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, size || 200);
+  }
+  function trParseGermanNumber(text) {
+    let s = String(text == null ? '' : text).replace(/\u00a0/g, ' ').replace(/€/g, '').trim();
+    if (!s) return 0;
+    if (/^(kostenlos|gratis|free)$/i.test(s)) return 0;
+    s = s.replace(/[^\d.,+-]/g, '');
+    if (!s) return 0;
+    if (s.includes(',')) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
+    if (/^[+-]?[1-9][0-9]{0,2}(\.[0-9]{3})+$/.test(s)) return parseFloat(s.replace(/\./g, '')) || 0;
+    return parseFloat(s) || 0;
+  }
+  function trDetailRows(detail) {
+    const found = {};
+    const walk = (sections) => {
+      if (!Array.isArray(sections)) return;
+      for (const section of sections) {
+        if (!section || typeof section !== 'object' || !Array.isArray(section.data)) continue;
+        for (const r of section.data) {
+          if (!r || typeof r !== 'object' || !r.title) continue;
+          const d = r.detail;
+          if (!d || typeof d !== 'object') continue;
+          const info = d.action;
+          if (info && typeof info === 'object' && info.payload && typeof info.payload === 'object') {
+            walk(info.payload.sections);
+          }
+          const title = String(r.title).trim();
+          if (typeof d.text === 'string' && !(title in found)) found[title] = d.text;
+        }
+      }
+    };
+    if (detail && typeof detail === 'object') walk(detail.sections);
+    return found;
+  }
+  function trDetailCanceled(detail) {
+    if (!detail || !Array.isArray(detail.sections)) return false;
+    for (const s of detail.sections) {
+      if (s && s.type === 'header' && s.data && typeof s.data === 'object') {
+        const st = String(s.data.status || '').toLowerCase();
+        if (st === 'canceled' || st === 'cancelled') return true;
+      }
+    }
+    return false;
+  }
+  function trDetailIsin(detail, event) {
+    if (detail && Array.isArray(detail.sections)) {
+      for (const s of detail.sections) {
+        const a = s && s.action;
+        if (s && s.type === 'header' && a && a.type === 'instrumentDetail' && typeof a.payload === 'string' && a.payload) {
+          return a.payload.toUpperCase();
+        }
+      }
+    }
+    const m = String((event && event.icon) || '').match(/logos\/([A-Z]{2}[A-Z0-9]{9}[0-9])\//);
+    return m ? m[1] : '';
+  }
+  const TR_TRADE_EVENT_TYPES = new Set([
+    'ORDER_EXECUTED', 'TRADING_SAVINGSPLAN_EXECUTED', 'TRADING_TRADE_EXECUTED', 'TRADE_INVOICE',
+    'SAVINGS_PLAN_EXECUTED', 'SAVINGS_PLAN_INVOICE_CREATED', 'TRADE_CORRECTED',
+    'BENEFITS_SAVEBACK_EXECUTION', 'BENEFITS_SPARE_CHANGE_EXECUTION', 'SAVEBACK_AGGREGATE', 'SPARE_CHANGE_AGGREGATE',
+    'SSP_CORPORATE_ACTION_NO_CASH', 'SSP_CORPORATE_ACTION_INVOICE_SHARES', 'SSP_CORPORATE_ACTION_ACTIVITY',
+    'SSP_SECURITIES_TRANSFER_INCOMING', 'STOCK_PERK_REFUNDED'
+  ]);
+  const TR_BUY_ONLY_TYPES = new Set([
+    'BENEFITS_SAVEBACK_EXECUTION', 'SAVEBACK_AGGREGATE', 'BENEFITS_SPARE_CHANGE_EXECUTION', 'SPARE_CHANGE_AGGREGATE',
+    'SSP_SECURITIES_TRANSFER_INCOMING', 'STOCK_PERK_REFUNDED'
+  ]);
+  const TR_SHARE_ADD_TYPES = new Set(['SSP_CORPORATE_ACTION_NO_CASH', 'SSP_CORPORATE_ACTION_INVOICE_SHARES', 'SSP_CORPORATE_ACTION_ACTIVITY']);
+  function trIsShareAdd(event) {
+    const et = String((event && event.eventType) || '').toUpperCase();
+    const sub = String((event && event.subtitle) || '');
+    return (TR_SHARE_ADD_TYPES.has(et) || !et) && /^(Aktiensplit|Bonusaktien)$/i.test(sub);
+  }
+  function trIsTradeEvent(event) {
+    if (!event || typeof event !== 'object' || !event.id) return false;
+    if (event.deleted || event.hidden) return false;
+    const status = String(event.status || '').toUpperCase();
+    if (status && status !== 'EXECUTED') return false;
+    const et = String(event.eventType || '').toUpperCase();
+    if (/PENDING|CANCEL|REJECT|EXPIRE|FAILED|ORDER_CREATED|ORDER_EXPIRED/.test(et)) return false;
+    if (TR_TRADE_EVENT_TYPES.has(et)) return true;
+    const sub = String(event.subtitle || '');
+    if (/^(Kauforder|Verkaufsorder|Limit-Buy-Order|Limit-Sell-Order|Stop-Sell-Order|Stop-Buy-Order|Sparplan ausgeführt|Sparplan|Round up|Saveback|Aktiensplit|Bonusaktien|Aktien erhalten|Aktien hinzugefügt)$/i.test(sub)) return true;
+    if (!et && event.amount && event.amount.value != null && /order|sparplan|verkauf|kauf|round|saveback|aktie/i.test(sub)) return true;
+    return false;
+  }
+  function trBuildTradeFromDetail(event, detail) {
+    if (!trIsTradeEvent(event) || !detail || typeof detail !== 'object' || trDetailCanceled(detail)) return null;
+    const eventType = String(event.eventType || '').toUpperCase();
+    const subtitle = String(event.subtitle || '');
+    const rows = trDetailRows(detail);
+    const isin = trDetailIsin(detail, event);
+    if (!isin) return null;
+    if (/^Tausch$/i.test(subtitle)) return null;
+    const rawAmount = event.amount && event.amount.value != null && isFinite(Number(event.amount.value)) ? Number(event.amount.value) : null;
+    let quantity = null, price = null, side = '';
+    let fee = trParseGermanNumber(rows['Gebühr'] ?? rows['Fee'] ?? rows['Comisión'] ?? rows['Comision'] ?? '0');
+    if (trIsShareAdd(event)) {
+      const added = rows['Aktien hinzugefügt'] || rows['Shares added'];
+      if (added == null) return null;
+      quantity = trParseGermanNumber(added);
+      price = 0; fee = 0; side = 'buy';
+    } else {
+      const units = rows['Aktien'] ?? rows['Anteile'] ?? rows['Shares'] ?? rows['Stück'] ?? null;
+      let priceRow = rows['Aktienkurs'] ?? rows['Kurs'] ?? rows['Anteilspreis'] ?? rows['Price'] ?? null;
+      if (units == null || priceRow == null) {
+        const txRow = rows['Transaktion'];
+        const m = txRow ? String(txRow).match(/^\s*([0-9][0-9.,]*)\s*[x×]\s*(.+)$/) : null;
+        if (m) {
+          if (units == null) { const u = m[1]; quantity = trParseGermanNumber(u.includes(',') ? u : u.replace('.', ',')); }
+          if (priceRow == null) priceRow = m[2];
+        }
+      }
+      if (quantity == null) { if (units == null) return null; quantity = trParseGermanNumber(units); }
+      if (priceRow == null) return null;
+      price = trParseGermanNumber(priceRow);
+      const buyOnly = TR_BUY_ONLY_TYPES.has(eventType) || /sparplan|saveback|spare|round up|benefits/i.test(eventType + ' ' + subtitle);
+      if (buyOnly) side = 'buy';
+      else if (rawAmount != null && rawAmount < 0) side = 'buy';
+      else if (rawAmount != null && rawAmount > 0) side = 'sell';
+      else side = /verkauf|sell/i.test(subtitle) ? 'sell' : 'buy';
+    }
+    if (!(quantity > 0) || !isFinite(price) || price < 0) return null;
+    let amount;
+    if (rawAmount != null && rawAmount !== 0) amount = Math.abs(rawAmount);
+    else amount = side === 'buy' ? quantity * price + fee : quantity * price - fee;
+    return {
+      id: String(event.id), isin, side, date: trBerlinDate(event.timestamp),
+      timestamp: String(event.timestamp || ''), quantity, price, fee,
+      amount: round2(Math.abs(amount)), title: trCleanText(event.title, 200) || trCleanText(event.subtitle, 200),
+      eventType
+    };
+  }
+  function trEventLabel(eventType) {
+    const code = String(eventType || '').toUpperCase();
+    if (!code) return '';
+    const es = TR_EVENT_LABELS[code] || code.replace(/_/g, ' ').toLowerCase();
+    try {
+      if (typeof I18N !== 'undefined' && I18N.tr) return I18N.tr(es);
+    } catch (e) { /* opcional */ }
+    return es;
+  }
+  function mapTrTimelineItem(state, e, accountCurrency) {
+    if (!e || !e.id) return null;
+    const status = e.status;
+    if (!['EXECUTED'].includes(status)) return null;
+    if (e.deleted || e.hidden) return null;
+    const amountObj = e.amount;
+    if (!amountObj || amountObj.value == null) return null;
+    const value = Number(amountObj.value);
+    if (!isFinite(value) || value === 0) return null;
+    const abs = Math.abs(value);
+    const type = value < 0 ? 'expense' : 'income';
+    const title = trCleanText(e.title, 200) || trCleanText(e.subtitle, 200) || trEventLabel(e.eventType) || 'Trade Republic';
+    const subtitle = trCleanText(e.subtitle, 200);
+    const payee = trCleanText(e.title, 200) || trCleanText(e.subtitle, 200) || title;
+    const note = subtitle && subtitle !== payee ? subtitle : (payee ? title : 'Trade Republic');
+    const date = trBerlinDate(e.timestamp);
+    const categoryId = autoCategorize(state, `${title} ${subtitle}`, payee, type) ||
+      (type === 'income' ? 'cat_other_income' : 'cat_other');
+    return {
+      externalId: 'tr:' + String(e.id).slice(0, 120),
+      date, type, amount: round2(abs),
+      currency: safeCurrency(amountObj.currency, accountCurrency || state.settings.currency),
+      categoryId, payee, note, source: 'trade_republic',
+      tr: { eventType: e.eventType || '', subtitle }
+    };
+  }
+  function trHoldingType(typeId) {
+    const t = String(typeId || '').toLowerCase();
+    if (t === 'stock') return 'stock';
+    if (t === 'fund') return 'etf';
+    if (t === 'crypto') return 'crypto';
+    if (t === 'bond') return 'bond';
+    return 'investment';
+  }
+  function summarizeInvestments(state) {
+    const positions = (state.investments && state.investments.positions) || [];
+    let value = 0, invested = 0;
+    for (const p of positions) { value += Number(p.marketValue) || 0; invested += Number(p.invested) || 0; }
+    value = round2(value); invested = round2(invested);
+    const pnl = round2(value - invested);
+    const pnlPct = invested > 0 ? round2((pnl / invested) * 100) : 0;
+    return { positions, count: positions.length, value, invested, pnl, pnlPct };
+  }
+  async function trFetchChartRange(state, secAccNo, currency, range) {
+    const q = `secAccNo=${encodeURIComponent(String(secAccNo))}&range=${encodeURIComponent(range)}&currency=${encodeURIComponent(currency)}`;
+    const paths = [`/api-gateway/portfolio-chart/v2/chart?${q}`, `/api-gateway/portfolio-chart/v2?${q}`];
+    let lastStatus = 0;
+    for (const path of paths) {
+      try {
+        const res = await trRequest(state, 'GET', path);
+        lastStatus = res.status;
+        if (!res.ok) continue;
+        const raw = res.body;
+        const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.points) ? raw.points : null);
+        if (!list) continue;
+        const points = trNormalizeChartPoints(list);
+        if (points.length) return { points, status: res.status };
+      } catch (e) {
+        logLine('warn', 'TR chart: ' + e.message);
+      }
+    }
+    return { points: [], status: lastStatus };
+  }
+  async function trSync(state, opts) {
+    opts = opts || {};
+    const progress = opts.onProgress || (() => {});
+    const tr = state.tradeRepublic;
+    const summary = { imported: 0, skipped: 0, positions: 0, balance: 0, errors: [], cashAccount: null };
+    const invStore = state.investments = Object.assign({ positions: [], lastSyncAt: null, source: 'trade_republic', trTrades: [], trOpenOrders: [], trChart: null, trLedgerComplete: false }, state.investments || {});
+    if (!Array.isArray(invStore.trTrades)) invStore.trTrades = [];
+    if (!Array.isArray(invStore.trOpenOrders)) invStore.trOpenOrders = [];
+    summary.rulesCreated = ensureTradeRepublicRules(state);
+    if (summary.rulesCreated) logLine('info', `TR reglas automáticas creadas: ${summary.rulesCreated}`);
+    await trEnsureSession(state, opts);
+    progress('Leyendo cuenta de Trade Republic…');
+    const acctRes = await trRequest(state, 'GET', '/api/v2/auth/account');
+    if (!acctRes.ok) throw new Error(`Trade Republic no devolvió la cuenta (HTTP ${acctRes.status}) ${String(acctRes.text || '').slice(0, 160)}`);
+    const secAccNo = (acctRes.body && acctRes.body.securitiesAccountNumber) || tr.securitiesAccountNumber;
+    if (!secAccNo) throw new Error('Trade Republic no devolvió el número de cuenta de valores');
+    tr.securitiesAccountNumber = String(secAccNo);
+    const ws = await trOpenSocket(state);
+    try {
+      progress('Leyendo saldo en efectivo…');
+      const cash = await trRead(ws, 'cash');
+      if (!Array.isArray(cash) || !cash.length || !cash[0] || cash[0].amount == null) throw new Error('Trade Republic no devolvió la cuenta de efectivo');
+      const cashAcc = cash[0];
+      const cashBalance = round2(Number(cashAcc.amount));
+      const cashCurrency = safeCurrency(cashAcc.currencyId, state.settings.currency);
+      const acctNumber = String(cashAcc.accountNumber || '');
+      // Cuenta local de efectivo TR
+      let account = state.accounts.find(a => a.tr && a.tr.cash);
+      if (!account) {
+        account = { id: randomId('acc'), name: 'Trade Republic', type: 'checking', initialBalance: 0, currency: cashCurrency, archived: false, tr: { cash: true, accountNumber: acctNumber }, createdAt: new Date().toISOString() };
+        state.accounts.push(account);
+      } else {
+        account.currency = safeCurrency(cashCurrency, account.currency || state.settings.currency);
+        account.tr = Object.assign({ cash: true }, account.tr, { accountNumber: acctNumber });
+      }
+      summary.cashAccount = account.name;
+      summary.balance = cashBalance;
+
+      progress('Leyendo cartera…');
+      let portfolio = {};
+      try { portfolio = await trRead(ws, 'compactPortfolioByType', { secAccNo: String(secAccNo) }); }
+      catch (e) { summary.errors.push('Cartera: ' + e.message); portfolio = {}; }
+      const positions = [];
+      for (const category of (portfolio && Array.isArray(portfolio.categories) ? portfolio.categories : [])) {
+        for (const p of (category && Array.isArray(category.positions) ? category.positions : [])) {
+          if (p && p.isin) positions.push(p);
+        }
+      }
+      const newPositions = [];
+      for (const p of positions) {
+        const isin = String(p.isin || '');
+        if (!isin) continue;
+        let price = null, typeId = '';
+        try {
+          const instrument = await trRead(ws, 'instrument', { id: isin });
+          const exchanges = instrument && instrument.exchangeIds;
+          typeId = String((instrument && instrument.typeId) || '');
+          if (exchanges && exchanges.length) {
+            const ticker = await trRead(ws, 'ticker', { id: `${isin}.${exchanges[0]}` });
+            const rawPrice = ticker && ticker.last && ticker.last.price;
+            if (rawPrice != null) price = Number(rawPrice);
+          }
+        } catch (e) { /* precio best-effort */ }
+        const qty = Number(p.netSize) || 0;
+        const avg = Number(p.averageBuyIn) || 0;
+        const usePrice = (isFinite(price) && price > 0) ? price : avg;
+        newPositions.push({
+          id: 'tr-pos-' + isin, isin, name: trCleanText(p.name, 255) || isin,
+          type: trHoldingType(typeId), currency: 'EUR',
+          quantity: qty, averageBuyIn: avg, price: round2(usePrice),
+          marketValue: round2(qty * usePrice), invested: round2(qty * avg),
+          updatedAt: new Date().toISOString()
+        });
+      }
+      invStore.positions = newPositions;
+      invStore.lastSyncAt = new Date().toISOString();
+      invStore.source = 'trade_republic';
+      summary.positions = newPositions.length;
+
+      const prevSyncMs = tr.lastSyncAt ? new Date(tr.lastSyncAt).getTime() : 0;
+      const incremental = prevSyncMs > 0 && isFinite(prevSyncMs) && invStore.trLedgerComplete === true;
+      // Margen de 2 días por si el banco contabiliza o cambia algún movimiento tarde.
+      const cutoffMs = incremental ? prevSyncMs - 2 * 86400000 : 0;
+      progress(incremental ? 'Descargando movimientos nuevos…' : 'Descargando movimientos…');
+      const events = [];
+      let after = null;
+      let pagesFetched = 0;
+      const seenCursors = new Set();
+      for (let page = 0; page < 300; page++) {
+        const data = await trRead(ws, 'timelineTransactions', after ? { after } : null, 30000);
+        if (!data || !Array.isArray(data.items)) throw new Error('Trade Republic envió una página de movimientos ilegible');
+        const items = data.items;
+        pagesFetched++;
+        let oldestMs = null;
+        for (const it of items) {
+          events.push(it);
+          const ts = it && it.timestamp ? new Date(it.timestamp).getTime() : NaN;
+          if (isFinite(ts) && (oldestMs == null || ts < oldestMs)) oldestMs = ts;
+        }
+        // El timeline viene de más reciente a más antiguo: si ya hemos pasado el corte, paramos.
+        if (incremental && oldestMs != null && oldestMs < cutoffMs) break;
+        const next = data && data.cursors && data.cursors.after;
+        if (!next || seenCursors.has(next)) break;
+        seenCursors.add(next);
+        after = next;
+        if (page % 5 === 4) progress(incremental ? `Descargando movimientos nuevos… (${events.length})` : `Descargando movimientos… (${events.length})`);
+      }
+      logLine('info', `TR timeline ${incremental ? 'incremental' : 'completo'}: ${pagesFetched} página(s), ${events.length} evento(s) recibidos`);
+
+      // Activity log (transferencias de valores, splits, bonos, etc.) para reconstruir el libro de operaciones.
+      const activityEvents = [];
+      try {
+        let actAfter = null, actPages = 0;
+        const seenAct = new Set();
+        for (let page = 0; page < 100; page++) {
+          const data = await trRead(ws, 'timelineActivityLog', actAfter ? { after: actAfter } : null, 30000);
+          if (!data || !Array.isArray(data.items)) break;
+          actPages++;
+          let oldestMs = null;
+          for (const it of data.items) {
+            activityEvents.push(it);
+            const ts = it && it.timestamp ? new Date(it.timestamp).getTime() : NaN;
+            if (isFinite(ts) && (oldestMs == null || ts < oldestMs)) oldestMs = ts;
+          }
+          if (incremental && oldestMs != null && oldestMs < cutoffMs) break;
+          const next = data && data.cursors && data.cursors.after;
+          if (!next || seenAct.has(next)) break;
+          seenAct.add(next);
+          actAfter = next;
+        }
+        if (actPages) logLine('info', `TR activity log: ${actPages} página(s), ${activityEvents.length} evento(s)`);
+      } catch (e) {
+        summary.errors.push('Actividad: ' + e.message);
+        logLine('warn', 'TR activity log: ' + e.message);
+      }
+
+      const existingExt = collectExternalIds(state);
+      for (const ev of events) {
+        const mapped = mapTrTimelineItem(state, ev, account.currency);
+        if (!mapped) { summary.skipped++; continue; }
+        if (existingExt.has(mapped.externalId)) {
+          const existing = state.transactions.find(t => t.externalId === mapped.externalId || (Array.isArray(t.externalIds) && t.externalIds.includes(mapped.externalId)));
+          if (existing && (!existing.payee || existing.payee === 'Movimiento bancario' || existing.payee === 'Trade Republic')) {
+            existing.payee = mapped.payee; existing.note = mapped.note; existing.categoryId = mapped.categoryId;
+          }
+          summary.skipped++; continue;
+        }
+        state.transactions.push(Object.assign({ id: randomId('tx'), accountId: account.id, createdAt: new Date().toISOString(), status: 'posted' }, mapped));
+        existingExt.add(mapped.externalId);
+        summary.imported++;
+      }
+
+      // Libro de operaciones (compras/ventas con unidades, precio y comisión) para calcular la ganancia realizada.
+      const seenEventIds = new Set();
+      const tradeCandidates = [];
+      for (const e of events.concat(activityEvents)) {
+        if (!e || !e.id || seenEventIds.has(String(e.id))) continue;
+        seenEventIds.add(String(e.id));
+        if (trIsTradeEvent(e)) tradeCandidates.push(e);
+      }
+      const knownTradeIds = new Set(invStore.trTrades.map(t => String(t.id)));
+      const missingTrades = tradeCandidates.filter(e => !knownTradeIds.has(String(e.id)));
+      let detailFailed = false;
+      if (missingTrades.length) {
+        progress(`Analizando operaciones… (0/${missingTrades.length})`);
+        for (let i = 0; i < missingTrades.length; i++) {
+          const ev = missingTrades[i];
+          try {
+            const detail = await trRead(ws, 'timelineDetailV2', { id: ev.id }, 20000);
+            const trade = trBuildTradeFromDetail(ev, detail);
+            if (trade) {
+              invStore.trTrades.push(trade);
+              knownTradeIds.add(String(trade.id));
+            }
+          } catch (e) {
+            detailFailed = true;
+            logLine('warn', `TR detalle de operación ${String(ev.id).slice(0, 12)}: ${e.message}`);
+          }
+          if (i % 5 === 4 || i === missingTrades.length - 1) progress(`Analizando operaciones… (${i + 1}/${missingTrades.length})`);
+        }
+      }
+      if (!incremental && !detailFailed) invStore.trLedgerComplete = true;
+      if (!incremental && detailFailed) logLine('warn', 'TR libro de operaciones incompleto; se reintentará en la próxima sincronización');
+
+      // Historial de valor de la cartera (Trade Republic portfolio chart) y rendimiento oficial.
+      try {
+        progress('Leyendo historial de la cartera…');
+        const chart1y = await trFetchChartRange(state, secAccNo, cashCurrency, '1y');
+        if (chart1y.points.length) {
+          invStore.trChart = { fetchedAt: new Date().toISOString(), currency: cashCurrency, range: '1y', points: chart1y.points };
+          logLine('info', `TR historial de cartera: ${chart1y.points.length} punto(s)`);
+        } else {
+          logLine('warn', `TR historial de cartera no disponible (HTTP ${chart1y.status})`);
+        }
+        const chart1m = await trFetchChartRange(state, secAccNo, cashCurrency, '1m');
+        const last1m = chart1m.points.length ? chart1m.points[chart1m.points.length - 1] : null;
+        if (last1m && last1m.perfAbs != null) {
+          invStore.trPerf1m = { fetchedAt: new Date().toISOString(), range: '1m', at: last1m.t, absolute: last1m.perfAbs, relative: last1m.perfRel };
+          logLine('info', `TR rendimiento 1M: ${invStore.trPerf1m.absolute}`);
+        } else {
+          logLine('warn', 'TR rendimiento 1M sin dato de performance');
+        }
+      } catch (e) {
+        summary.errors.push('Historial: ' + e.message);
+        logLine('warn', 'TR historial de cartera: ' + e.message);
+      }
+
+      // Órdenes abiertas (para mostrar lo pendiente de venta).
+      try {
+        progress('Leyendo órdenes abiertas…');
+        const ordersData = await trRead(ws, 'orders', { terminated: false }, 12000);
+        const rawOrders = Array.isArray(ordersData) ? ordersData : (ordersData && Array.isArray(ordersData.orders) ? ordersData.orders : []);
+        invStore.trOpenOrders = rawOrders.map(o => parseTrOpenOrder(o, newPositions)).filter(Boolean);
+        logLine('info', `TR órdenes abiertas: ${invStore.trOpenOrders.length}`);
+      } catch (e) {
+        summary.errors.push('Órdenes: ' + e.message);
+        logLine('warn', 'TR órdenes abiertas: ' + e.message);
+      }
+
+      // Saldo real de la cuenta de efectivo TR
+      let effects = 0;
+      for (const tx of state.transactions) effects += txEffectOnAccount(tx, account.id);
+      account.initialBalance = round2(cashBalance - effects);
+      account.syncedBalance = cashBalance;
+      account.syncedAt = new Date().toISOString();
+      // Si se acaban de crear reglas automáticas (primer enlace), aplicarlas a lo ya existente.
+      // En sincronizaciones posteriores no se reaplican para no pisar categorías editadas a mano.
+      if (summary.rulesCreated > 0) applyRulesToTransactions(state);
+      tr.connected = true;
+      tr.lastSyncAt = new Date().toISOString();
+      progress('Sincronización terminada');
+      return summary;
+    } finally {
+      try { ws.close(); } catch (e) {}
+    }
+  }
+  function trDisconnect(state) {
+    const tr = state.tradeRepublic;
+    tr.cookies = {};
+    tr.connected = false;
+    tr.lastSyncAt = null;
   }
 
   // ---------- calculadoras: hipoteca y ahorro ----------
@@ -860,8 +1898,8 @@
         const c = state.categories.find(x => normText(x.name) === normText(catTxt));
         if (c) categoryId = c.id;
       }
-      if (!categoryId) categoryId = autoCategorize(state, description, payee);
       const type = amount < 0 ? 'expense' : 'income';
+      if (!categoryId) categoryId = autoCategorize(state, description, payee, type);
       state.transactions.push({
         id: randomId('tx'), date, accountId, type, amount: round2(Math.abs(amount)),
         currency: state.settings.currency, categoryId: categoryId || (type === 'income' ? 'cat_other_income' : 'cat_other'),
@@ -894,7 +1932,7 @@
       const type = amount < 0 ? 'expense' : 'income';
       state.transactions.push({
         id: randomId('tx'), date, accountId, type, amount: round2(Math.abs(amount)),
-        currency: state.settings.currency, categoryId: autoCategorize(state, name, memo) || (type === 'income' ? 'cat_other_income' : 'cat_other'),
+        currency: state.settings.currency, categoryId: autoCategorize(state, name, memo, type) || (type === 'income' ? 'cat_other_income' : 'cat_other'),
         payee: name, note: memo && memo !== name ? memo : '', externalId: ext, source: 'ofx', createdAt: new Date().toISOString()
       });
       existing.add(ext);
@@ -960,6 +1998,49 @@
       else p.resolve(result);
     };
   }
+  let appLogger = null;
+  function setLogger(fn) { appLogger = fn; }
+  function logLine(level, msg) {
+    try { if (appLogger) appLogger(level, String(msg)); } catch (e) { /* no romper */ }
+  }
+  function createSocket(url, headers) {
+    if (typeof AndroidBridge !== 'undefined' && AndroidBridge.wsConnect && typeof window !== 'undefined') {
+      window.__sockets = window.__sockets || {};
+      window.__wsEvent = window.__wsEvent || function (id, json) {
+        const ws = window.__sockets && window.__sockets[id];
+        if (!ws) return;
+        let ev;
+        try { ev = JSON.parse(json); } catch (e) { return; }
+        if (ev.type === 'open') { ws.readyState = 1; if (ws.onopen) ws.onopen({}); }
+        else if (ev.type === 'message') { if (ws.onmessage) ws.onmessage({ data: ev.data }); }
+        else if (ev.type === 'error') { ws.__lastError = ev.message; if (ws.onerror) ws.onerror({ message: ev.message }); }
+        else if (ev.type === 'close') {
+          ws.readyState = 3;
+          delete window.__sockets[id];
+          if (ws.onclose) ws.onclose({ code: ev.code || 1000, reason: ev.reason || '' });
+        }
+      };
+      const id = randomId('ws');
+      const ws = {
+        readyState: 0, onopen: null, onmessage: null, onerror: null, onclose: null, __native: true, __id: id, __lastError: '',
+        send(data) {
+          if (this.readyState !== 1) throw new Error('WebSocket no conectado');
+          AndroidBridge.wsSend(id, String(data));
+        },
+        close() {
+          if (this.readyState === 3) return;
+          this.readyState = 3;
+          try { AndroidBridge.wsClose(id); } catch (e) { /* ignorar */ }
+          if (window.__sockets) delete window.__sockets[id];
+        }
+      };
+      window.__sockets[id] = ws;
+      try { AndroidBridge.wsConnect(id, url, JSON.stringify(headers || {})); }
+      catch (e) { setTimeout(() => { if (ws.onerror) ws.onerror({ message: e.message || 'Error WebSocket' }); }, 0); }
+      return ws;
+    }
+    return new WebSocket(url);
+  }
   function bridgeCall(id, invoke, timeoutMs) {
     return new Promise((resolve, reject) => {
       let done = false;
@@ -1003,12 +2084,12 @@
       const res = await transport(method, url, headers || {}, body);
       let parsed = res.body;
       if (typeof parsed === 'string') { try { parsed = parsed ? JSON.parse(parsed) : {}; } catch (e) { /* texto */ } }
-      return { status: res.status, ok: res.ok !== undefined ? res.ok : (res.status >= 200 && res.status < 300), body: parsed, text: typeof res.body === 'string' ? res.body : JSON.stringify(res.body) };
+      return { status: res.status, ok: res.ok !== undefined ? res.ok : (res.status >= 200 && res.status < 300), body: parsed, text: typeof res.body === 'string' ? res.body : JSON.stringify(res.body), setCookies: res.setCookies || [] };
     }
     const res = await bridgeHttpRequest(method, url, headers || {}, body);
     let parsed = res.body;
     if (typeof parsed === 'string') { try { parsed = parsed ? JSON.parse(parsed) : {}; } catch (e) { /* texto */ } }
-    return { status: res.status, ok: res.ok, body: parsed, text: typeof res.body === 'string' ? res.body : '' };
+    return { status: res.status, ok: res.ok, body: parsed, text: typeof res.body === 'string' ? res.body : '', setCookies: res.setCookies || [] };
   }
 
   // ---------- Enable Banking ----------
@@ -1423,7 +2504,7 @@
           }
           let description = remittance || additional || counterparty;
           description = description.trim().slice(0, 500) || 'Movimiento bancario';
-          const categoryId = autoCategorize(state, description, payee) ||
+          const categoryId = autoCategorize(state, description, payee, type) ||
             (type === 'income' ? 'cat_other_income' : 'cat_other');
           state.transactions.push({
             id: randomId('tx'), date, accountId: account.id, type, amount: round2(amount),
@@ -1495,13 +2576,15 @@
     defaultCategories, defaultState, normalizeState, validCurrency, safeCurrency,
     txEffectOnAccount, computeAccountBalance, activeAccounts, totalBalance, monthTransactions,
     monthSummary, budgetStatus, goalInfo, nextDateFor, generateRecurring, normText, autoCategorize,
-    txExternalIds, collectExternalIds, textSimilarity, linkTransfers,
+    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions, ensureTradeRepublicRules, TR_AUTO_RULES, investCategoryForType, investmentMonthSummary, investmentMonthPerformance, investmentTransactions, investmentTxKind, isInvestmentTx, trLedgerForMonth, trNormalizeChartPoints, trChartMonth, parseTrOpenOrder, trParseGermanNumber, trDetailRows, trBuildTradeFromDetail, trIsTradeEvent,
     groupMembers, groupAmountFor, recomputeGroup, dissolveGroup,
     dayDiff, daysInclusive, netExpenseOfTx, dailyBudgetInfo, createDailyBudget,
     updateDailyBudget, syncDailyBudget, recalcDailyBudget, dailyBudgetAnalytics,
     calcMortgage, savingsFutureValue, calcSavings,
+    normalizeTrPhone, applyTrDelta, trDeviceInfo, mapTrTimelineItem, summarizeInvestments, trSync, trDisconnect, TR_EVENT_LABELS,
     detectDelimiter, parseCSV, parseDateFlexible, importCSVRows, importOFX, exportCSV,
     setTransport, httpJson, getPublicIp, saveFileNative, takeScreenshotNative, openImageNative, bridgeCall,
+    setLogger, logLine, createSocket,
     pemToDer, makeEnableBankingJwt, EBError, ebRequest, ebListAspsps, ebStartAuth,
     ebExchangeCode, ebGetSession, ebGetAccountDetails, ebGetBalances, ebGetTransactions,
     ebTransactionExternalId, ebPickBalance, balanceAmountOf, ebAccountType, ebAccountIdentifier, extractPayeeFromText,

@@ -18,6 +18,7 @@
     month: C.todayISO().slice(0, 7),
     budgetMonth: C.todayISO().slice(0, 7),
     search: '', filter: 'all', accountFilter: '',
+    invMonth: C.todayISO().slice(0, 7), invFilter: 'all',
     expandedGroups: new Set(),
     mathInitial: null
   };
@@ -49,7 +50,8 @@
     swap: '<path d="M7 4 3 8l4 4M3 8h14"/><path d="m17 20 4-4-4-4M21 16H7"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/>'
+    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/>',
+    chart: '<path d="M4 19V5M4 19h16"/><path d="m7 15 4-5 3 3 6-7"/>'
   };
   function icon(name, extra) {
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra || ''}>${ICON_PATHS[name] || ''}</svg>`;
@@ -136,10 +138,53 @@
   }
   function toast(msg, type) {
     const t = $('#toast');
+    logEvent(type === 'error' ? 'error' : 'info', (type === 'error' ? '[error] ' : '') + String(msg));
     t.textContent = typeof I.tr === 'function' ? I.tr(msg) : msg;
     t.className = 'show ' + (type || '');
     clearTimeout(toast._timer);
-    toast._timer = setTimeout(() => { t.className = ''; }, 3200);
+    toast._timer = setTimeout(() => { t.className = ''; }, type === 'error' ? 7000 : 3200);
+  }
+  let logSaveTimer = null;
+  function logEvent(level, msg) {
+    if (!state) return;
+    try {
+      if (!state.meta) state.meta = {};
+      if (!Array.isArray(state.meta.logs)) state.meta.logs = [];
+      state.meta.logs.push({ t: new Date().toISOString(), l: level || 'info', m: String(msg == null ? '' : msg).slice(0, 1200) });
+      if (state.meta.logs.length > 300) state.meta.logs.splice(0, state.meta.logs.length - 300);
+      clearTimeout(logSaveTimer);
+      logSaveTimer = setTimeout(() => { if (state && vaultKey) persist(); }, 800);
+    } catch (e) { /* no romper */ }
+  }
+  function openLog() {
+    const logs = (state.meta && Array.isArray(state.meta.logs)) ? state.meta.logs : [];
+    const text = logs.slice().reverse().map(x => `${x.t} [${x.l}] ${x.m}`).join('\n');
+    openModal('log', `
+      <div class="sheet-head"><h2>Registro de actividad</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
+      <div class="card">
+        ${text ? `<pre class="log-box" id="log-text">${C.esc(text)}</pre>` : `<div class="empty">No hay registros todavía.</div>`}
+        <div class="form-actions" style="margin-top:12px">
+          <button class="btn" onclick="App.copyLog()">${icon('check')} Copiar</button>
+          <button class="btn btn-danger" onclick="App.clearLog()">${icon('trash')} Vaciar</button>
+        </div>
+        <button class="btn btn-block" style="margin-top:8px" onclick="App.closeModal()">Cerrar</button>
+      </div>`);
+  }
+  function copyLog() {
+    const el = $('#log-text');
+    const text = el ? el.textContent : '';
+    if (!text) { toast('No hay registros'); return; }
+    try {
+      if (typeof AndroidBridge !== 'undefined' && AndroidBridge.copyText) AndroidBridge.copyText(text);
+      else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {});
+      toast('Copiado', 'success');
+    } catch (e) { toast('No se pudo copiar', 'error'); }
+  }
+  async function clearLog() {
+    if (state.meta) state.meta.logs = [];
+    await persist();
+    openLog();
+    toast('Registro vaciado');
   }
   function confirmDialog(title, text, okLabel, danger) {
     return new Promise(resolve => {
@@ -194,14 +239,16 @@
       </div>
       <div class="keypad-wrap">
         <div class="keypad">
-          ${[1,2,3,4,5,6,7,8,9].map(n => `<button class="key" onclick="App.pinKey('${n}')">${n}</button>`).join('')}
-          <button class="key ghost" onclick="App.pinClear()">Limpiar</button>
-          <button class="key" onclick="App.pinKey('0')">0</button>
-          <button class="key ghost" aria-label="Borrar" onclick="App.pinBack()">${backspaceIcon}</button>
+          ${[1,2,3,4,5,6,7,8,9].map(n => `<button class="key" tabindex="-1" onclick="App.pinKey('${n}')">${n}</button>`).join('')}
+          <button class="key ghost" tabindex="-1" onclick="App.pinClear()">Limpiar</button>
+          <button class="key" tabindex="-1" onclick="App.pinKey('0')">0</button>
+          <button class="key ghost" tabindex="-1" aria-label="Borrar" onclick="App.pinBack()">${backspaceIcon}</button>
         </div>
         ${note ? `<div class="auth-note">${shieldNote}<span>${C.esc(note)}</span></div>` : ''}
       </div>`;
     I.translateDom(el);
+    el.scrollTop = 0;
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { el.scrollTop = 0; });
   }
   function refreshPinDots() {
     const dots = $('#pin-dots');
@@ -334,6 +381,7 @@
     { id: 'home', label: 'Inicio', icon: 'home' },
     { id: 'movements', label: 'Movimientos', icon: 'list' },
     { id: 'budgets', label: 'Presupuestos', icon: 'pie' },
+    { id: 'investments', label: 'Inversión', icon: 'chart' },
     { id: 'goals', label: 'Metas', icon: 'target' },
     { id: 'settings', label: 'Ajustes', icon: 'settings' }
   ];
@@ -346,7 +394,7 @@
   function renderApp() {
     if (!unlocked) return;
     try { if (C.syncDailyBudget(state, C.todayISO())) persist(); } catch (e) { /* no bloquear la UI */ }
-    const titles = { home: 'Inicio', movements: 'Movimientos', budgets: 'Presupuestos', goals: 'Metas', settings: 'Ajustes' };
+    const titles = { home: 'Inicio', movements: 'Movimientos', budgets: 'Presupuestos', investments: 'Inversiones', goals: 'Metas', settings: 'Ajustes' };
     $('#topbar-title').textContent = titles[screen] || 'Securo Local';
     const total = C.totalBalance(state);
     let subtitle = 'Datos cifrados en este dispositivo';
@@ -368,6 +416,7 @@
     $('#screen').innerHTML = screen === 'home' ? renderHome()
       : screen === 'movements' ? renderMovements()
       : screen === 'budgets' ? renderBudgets()
+      : screen === 'investments' ? renderInvestments()
       : screen === 'goals' ? renderGoals()
       : renderSettings();
     I.translateDom(document.body);
@@ -391,6 +440,9 @@
     const totalSpentBudget = budgets.reduce((s, b) => s + b.spent, 0);
     const recent = state.transactions.filter(t => !t.groupId).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 6);
     const connections = (state.bank && state.bank.connections) || [];
+    const trCfg = state.tradeRepublic || {};
+    const trConfigured = !!(trCfg.phone && trCfg.pin);
+    const connectionCount = connections.length + (trConfigured ? 1 : 0);
     const expired = connections.some(c => c.status === 'expired');
     const topCats = Object.entries(sum.byCategory).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
     const maxCat = topCats.length ? topCats[0][1] : 1;
@@ -418,14 +470,16 @@
         </div>`;
     }
 
-    if (connections.length) {
-      const lastSync = connections.filter(c => c.lastSyncAt).map(c => c.lastSyncAt).sort().pop();
+    if (connectionCount) {
+      const lastSync = connections.filter(c => c.lastSyncAt).map(c => c.lastSyncAt)
+        .concat(trConfigured && trCfg.lastSyncAt ? [trCfg.lastSyncAt] : [])
+        .sort().pop();
       html += `
         <div class="card" style="margin-top:12px;display:flex;align-items:center;gap:12px">
           <div class="row-icon">${icon('bank')}</div>
           <div class="row-main">
             <div class="row-title">Bancos conectados</div>
-            <div class="row-sub">${connections.length} conexión${connections.length === 1 ? '' : 'es'} · ${lastSync ? 'Última sync: ' + new Date(lastSync).toLocaleDateString(I.locale()) : 'Sin sincronizar'}</div>
+            <div class="row-sub">${connectionCount} conexión${connectionCount === 1 ? '' : 'es'} · ${lastSync ? 'Última sync: ' + new Date(lastSync).toLocaleDateString(I.locale()) : 'Sin sincronizar'}</div>
           </div>
           <button class="btn btn-sm ${expired ? 'btn-danger' : 'btn-primary'}" onclick="App.syncAllBanks()">${expired ? 'Reconectar' : 'Sincronizar'}</button>
         </div>`;
@@ -580,6 +634,21 @@
       }
       return true;
     }).sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  }
+  function renderGroupedTxHtml(list) {
+    if (!list.length) return '';
+    let html = '';
+    let currentDate = null;
+    list.forEach(tx => {
+      if (tx.date !== currentDate) {
+        if (currentDate) html += `</div></div>`;
+        currentDate = tx.date;
+        html += `<div class="day-head"><span>${C.esc(fmtDateLong(tx.date))}</span><span>${C.esc(fmtDate(tx.date))}</span></div><div class="card" style="padding:6px 14px"><div class="list">`;
+      }
+      html += txRowHtml(tx);
+    });
+    if (currentDate) html += `</div></div>`;
+    return html;
   }
   function renderTxListHtml() {
     const list = filteredTx();
@@ -1014,6 +1083,233 @@
     I.translateDom(box);
   }
 
+  // ---------- Inversiones / Trade Republic ----------
+  function renderInvestments() {
+    const inv = C.summarizeInvestments(state);
+    const tr = state.tradeRepublic || {};
+    const configured = !!(tr.phone && tr.pin);
+    const allInvTxs = C.investmentTransactions(state);
+    const invMonth = ui.invMonth || C.todayISO().slice(0, 7);
+    const monthInvTxs = allInvTxs.filter(t => C.monthOf(t.date) === invMonth);
+    const invTxs = ui.invFilter === 'all' ? monthInvTxs : monthInvTxs.filter(t => C.investmentTxKind(state, t) === ui.invFilter);
+    if (!inv.positions.length && !allInvTxs.length) {
+      return `<div class="card" style="text-align:center;padding:24px 18px">
+        <div style="font-size:40px;margin-bottom:6px">📈</div>
+        <h2 style="font-size:18px">Inversiones</h2>
+        <p class="hint" style="margin:8px 0 16px;line-height:1.55">Conecta tu cuenta de Trade Republic para ver tus posiciones, su valor actual, lo invertido y la ganancia. También descargará tus movimientos con sus descripciones reales.</p>
+        <button class="btn btn-primary btn-block" onclick="${configured ? 'App.syncTradeRepublic()' : 'App.openTrConfigModal()'}">${configured ? 'Sincronizar Trade Republic' : 'Configurar Trade Republic'}</button>
+        <p class="hint" style="margin-top:10px">Conexión directa no oficial, solo lectura. Teléfono, PIN y sesión se guardan cifrados en este móvil.</p>
+      </div>`;
+    }
+    const positions = inv.positions.slice().sort((a, b) => (Number(b.marketValue) || 0) - (Number(a.marketValue) || 0));
+    const totalValue = Math.max(1, inv.value || 1);
+    let html = '';
+    if (positions.length) {
+      html += `<div class="balance-card" style="background:linear-gradient(145deg,#1e1b4b 0%,#3730a3 60%,#4f46e5 100%);box-shadow:0 12px 28px rgba(49,46,129,.28)">
+        <div class="balance-label">Valor de la cartera</div>
+        <div class="balance-amount">${fmtMoney(inv.value)}</div>
+        <div class="balance-row">
+          <div class="balance-chip"><small>Invertido</small><b>${fmtMoney(inv.invested)}</b></div>
+          <div class="balance-chip"><small>Ganancia / pérdida</small><b>${inv.pnl >= 0 ? '+' : ''}${fmtMoney(inv.pnl)} (${inv.pnlPct >= 0 ? '+' : ''}${String(inv.pnlPct).replace('.', ',')} %)</b></div>
+        </div>
+      </div>`;
+    } else {
+      html += `<div class="card" style="text-align:center;padding:16px">
+        <div class="hint" style="margin-bottom:10px">Sin posiciones sincronizadas todavía.</div>
+        <button class="btn btn-sm btn-primary" onclick="${configured ? 'App.syncTradeRepublic()' : 'App.openTrConfigModal()'}">${configured ? 'Sincronizar Trade Republic' : 'Configurar Trade Republic'}</button>
+      </div>`;
+    }
+    const perf = C.investmentMonthPerformance(state, invMonth);
+    const signMoney = (v) => `${v > 0 ? '+' : ''}${fmtMoney(v)}`;
+    html += `<div class="card inv-month-card" role="button" tabindex="0" aria-label="${I.tr('Ver detalle')}" onclick="App.openInvestmentMonthModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.openInvestmentMonthModal();}">
+      <div class="inv-month-head">
+        <span class="inv-month-month">${C.esc(monthLabel(perf.month))}</span>
+        <span class="inv-month-more">${icon('chevron')}</span>
+      </div>
+      <div class="inv-month-main">
+        <span>${I.tr('Resultado del mes')}</span>
+        <b style="color:${perf.result >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.result)}</b>
+      </div>
+    </div>`;
+    if (positions.length) {
+      html += `<div class="section-head">
+        <h2>Posiciones <span class="hint" style="font-weight:500">· ${positions.length}</span></h2>
+        <button class="link-btn" onclick="App.syncTradeRepublic()">${icon('refresh')} Sincronizar</button>
+      </div>`;
+      html += `<div class="card" style="padding:0 16px">`;
+      positions.forEach((p, idx) => {
+        const pnl = C.round2((Number(p.marketValue) || 0) - (Number(p.invested) || 0));
+        const pnlPct = (Number(p.invested) || 0) > 0 ? C.round2((pnl / Number(p.invested)) * 100) : 0;
+        const weight = Math.max(0, Math.min(100, ((Number(p.marketValue) || 0) / totalValue) * 100));
+        const border = idx < positions.length - 1 ? 'border-bottom:1px solid var(--border);' : '';
+        const up = pnl >= 0;
+        html += `<div style="padding:16px 0;${border}">
+          <div class="pos-head">
+            <div style="min-width:0">
+              <div class="pos-name">${C.esc(p.name || p.isin)}</div>
+              <div class="pos-sub">${C.esc(String(p.type || '').toUpperCase())} · ${C.esc(p.isin || '')}</div>
+            </div>
+            <div class="pos-value">
+              <b>${fmtMoney(p.marketValue)}</b>
+              <span class="pos-change ${up ? '' : 'down'}">${up ? '+' : ''}${fmtMoney(pnl)} · ${up ? '+' : ''}${String(pnlPct).replace('.', ',')} %</span>
+            </div>
+          </div>
+          <div class="pos-metrics">
+            <div class="pos-metric"><small>${I.tr('Cantidad')}</small><b>${C.esc(String(p.quantity))}</b></div>
+            <div class="pos-metric"><small>${I.tr('Precio medio')}</small><b>${fmtMoney(p.averageBuyIn)}</b></div>
+            <div class="pos-metric"><small>${I.tr('Precio actual')}</small><b>${fmtMoney(p.price)}</b></div>
+            <div class="pos-metric"><small>${I.tr('Invertido')}</small><b>${fmtMoney(p.invested)}</b></div>
+          </div>
+          <div class="pos-weight">
+            <div class="pos-weight-head"><span>${I.tr('Peso en cartera')}</span><b>${weight.toFixed(1).replace('.', ',')} %</b></div>
+            <div class="bar" style="height:5px"><span style="width:${Math.max(weight > 0 ? 2 : 0, weight)}%;background:#4f46e5"></span></div>
+          </div>
+        </div>`;
+      });
+      html += `</div>`;
+    }
+    html += `<div class="section-head">
+      <h2>Movimientos de inversión <span class="hint" style="font-weight:500">· ${invTxs.length}</span></h2>
+    </div>`;
+    html += `<div class="month-nav">
+      <button class="icon-btn" onclick="App.shiftInvMonth(-1)">${icon('back')}</button>
+      <b>${monthLabel(invMonth)}</b>
+      <button class="icon-btn" onclick="App.shiftInvMonth(1)">${icon('chevron')}</button>
+    </div>`;
+    html += `<div class="chip-row">
+      ${[['all', 'Todos'], ['interest', 'Intereses'], ['purchase', 'Compras'], ['sale', 'Ventas']].map(([k, l]) =>
+        `<button class="chip ${ui.invFilter === k ? 'active' : ''}" onclick="App.setInvFilter('${k}')">${l}</button>`).join('')}
+    </div>`;
+    if (!invTxs.length) {
+      html += `<div class="card empty">${allInvTxs.length ? 'No hay movimientos con este filtro.' : 'Sin movimientos de inversión todavía.'}</div>`;
+    } else {
+      html += renderGroupedTxHtml(invTxs);
+    }
+    html += `<div class="hint" style="text-align:center;margin-top:12px">Datos de Trade Republic${tr.lastSyncAt ? ' · última sync: ' + C.esc(new Date(tr.lastSyncAt).toLocaleString(I.locale())) : ''}</div>`;
+    return html;
+  }
+  function openInvestmentMonthModal() {
+    const invMonth = ui.invMonth || C.todayISO().slice(0, 7);
+    const perf = C.investmentMonthPerformance(state, invMonth);
+    const signMoney = (v) => `${v > 0 ? '+' : ''}${fmtMoney(v)}`;
+    const isCurrent = invMonth === C.todayISO().slice(0, 7);
+    const color = (v) => v >= 0 ? '#16a34a' : '#dc2626';
+    openModal('investmentMonth', `
+      <div class="sheet-head"><h2>Balance del mes · ${C.esc(monthLabel(perf.month))}</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
+      <div class="card" style="padding:14px 16px">
+        <div class="hint">${I.tr('Ganancia / pérdida del mes')}</div>
+        <div style="font-size:28px;font-weight:800;letter-spacing:-.02em;margin:2px 0 12px;color:${color(perf.result)}">${signMoney(perf.result)}</div>
+        <div class="kv"><span>Total invertido</span><b>${fmtMoney(perf.invested)}</b></div>
+        <div class="kv"><span>Total vendido</span><b>${fmtMoney(perf.sold)}</b></div>
+        ${perf.realized != null ? `<div class="kv"><span>Ganancia / pérdida realizada</span><b style="color:${color(perf.realized)}">${signMoney(perf.realized)}</b></div>` : ''}
+        <div class="kv"><span>Dividendos e intereses</span><b>${signMoney(perf.interest)}</b></div>
+        ${perf.unrealized != null ? `<div class="kv"><span>Variación de cartera</span><b style="color:${color(perf.unrealized)}">${signMoney(perf.unrealized)}</b></div>` : ''}
+        ${isCurrent && perf.perf1m ? `<div class="kv"><span>Últimos 30 días (Trade Republic)</span><b style="color:${color(perf.perf1m.absolute)}">${signMoney(perf.perf1m.absolute)}</b></div>` : ''}
+        <div class="divider" style="margin:10px 0"></div>
+        <div class="kv"><span><b>Ganancia / pérdida del mes</b></span><b style="color:${color(perf.result)}">${signMoney(perf.result)}</b></div>
+        ${perf.pendingSellCount
+          ? `<div class="kv" style="margin-top:6px"><span>Pendiente de venta <span class="hint" style="display:inline">· ${perf.pendingSellCount} ${I.tr(perf.pendingSellCount === 1 ? 'orden' : 'órdenes')}</span></span><b>${fmtMoney(perf.pendingSellValue)}</b></div>
+             <div class="hint" style="margin-top:2px">No cuenta en el resultado hasta que se ejecute.</div>`
+          : `<div class="kv" style="margin-top:6px"><span>Pendiente de venta</span><span class="hint" style="display:inline">Ninguna</span></div>`}
+        ${!perf.chartAvailable ? `<div class="hint" style="margin-top:8px">Sin histórico de cartera; se muestra solo lo realizado.</div>` : ''}
+      </div>
+      <button class="btn btn-block" style="margin-top:12px" onclick="App.closeModal()">Cerrar</button>`);
+  }
+  function shiftInvMonth(d) {
+    ui.invMonth = shiftMonth(ui.invMonth || C.todayISO().slice(0, 7), d);
+    renderApp();
+  }
+  function setInvFilter(f) {
+    ui.invFilter = f;
+    renderApp();
+  }
+  function openTrConfigModal() {
+    const tr = state.tradeRepublic || {};
+    openModal('trConfig', `
+      <div class="sheet-head"><h2>Trade Republic</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
+      <form onsubmit="App.saveTrConfig(event)">
+        ${field('Teléfono', `<input class="input" id="tr-phone" type="tel" required value="${C.esc(tr.phone || '')}" placeholder="+49… o 0170…" autocomplete="off">`)}
+        ${field('PIN', `<input class="input" id="tr-pin" type="password" inputmode="numeric" required value="${C.esc(tr.pin || '')}" autocomplete="off">`)}
+        <div class="hint-box warn" style="margin-bottom:12px">Trade Republic no tiene API oficial: se usa su login web (el mismo de su web) y solo lecturas de saldo, movimientos, cartera y precios. Al sincronizar tendrás que confirmar el acceso en la app de Trade Republic (la sesión dura ~24 h). Si tu cuenta usa código de autenticador en vez de confirmación en la app, no funcionará. Tus credenciales y cookies se guardan cifradas en este móvil.</div>
+        <div class="form-actions">
+          <button type="button" class="btn" onclick="App.closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar y conectar</button>
+        </div>
+      </form>`);
+  }
+  async function saveTrConfig(ev) {
+    ev.preventDefault();
+    try {
+      const phone = C.normalizeTrPhone($('#tr-phone').value);
+      const pin = $('#tr-pin').value.trim();
+      if (!pin) { toast('Introduce el PIN de Trade Republic', 'error'); return; }
+      if (!state.tradeRepublic) state.tradeRepublic = { phone: '', pin: '', cookies: {}, connected: false, lastSyncAt: null, securitiesAccountNumber: '' };
+      state.tradeRepublic.phone = phone;
+      state.tradeRepublic.pin = pin;
+      const createdRules = C.ensureTradeRepublicRules(state);
+      if (createdRules > 0) C.applyRulesToTransactions(state);
+      await persist();
+      closeModal();
+      if (createdRules > 0) toast(`${createdRules} reglas automáticas de Trade Republic creadas`, 'success');
+      await syncTradeRepublic();
+    } catch (e) { logEvent('error', 'TR config: ' + (e.message || e)); toast(e.message || 'Datos no válidos', 'error'); }
+  }
+  function showTrSyncModal(text) {
+    openModal('trSync', `
+      <div class="sheet-head"><h2>Trade Republic</h2></div>
+      <div class="card" style="text-align:center;padding:24px 16px">
+        <div class="sync-spinner" style="border-color:#cbd5e1;border-top-color:var(--primary);width:28px;height:28px;margin-bottom:14px"></div>
+        <p id="tr-sync-text" style="font-size:14px;font-weight:600">${C.esc(text || 'Sincronizando Trade Republic…')}</p>
+        <p class="hint" style="margin-top:8px">Si es la primera vez hoy, confirma el inicio de sesión en la app de Trade Republic. Puede tardar unos segundos.</p>
+      </div>`);
+  }
+  async function syncTradeRepublic() {
+    const tr = state.tradeRepublic || {};
+    if (!tr.phone || !tr.pin) { openTrConfigModal(); return; }
+    showTrSyncModal('Preparando conexión con Trade Republic…');
+    const setText = (t) => { const el = $('#tr-sync-text'); if (el) el.textContent = I.tr(t); };
+    try {
+      const summary = await C.trSync(state, { waitSeconds: 55, onStatus: setText, onProgress: setText });
+      await persist();
+      closeModal();
+      if (summary.errors && summary.errors.length) {
+        openModal('trResult', `
+          <div class="sheet-head"><h2>Trade Republic</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
+          <div class="card">
+            <p style="font-size:14px;margin-bottom:8px">Movimientos: <b>${summary.imported}</b> · Posiciones: <b>${summary.positions}</b> · Saldo: <b>${fmtMoney(summary.balance)}</b></p>
+            <div class="hint-box warn" style="margin:10px 0">${summary.errors.map(e => C.esc(e)).join('<br>')}</div>
+            <button class="btn btn-primary btn-block" onclick="App.closeModal()">Entendido</button>
+          </div>`);
+      } else {
+        toast(`Trade Republic · ${summary.imported} movimiento(s), ${summary.positions} posición(es)`, 'success');
+      }
+      renderApp();
+    } catch (e) {
+      closeModal();
+      const msg = e && (e.message || String(e)) || 'Error desconocido';
+      logEvent('error', 'Trade Republic: ' + (e && e.stack ? e.stack : msg));
+      logEvent('info', 'TR estado: ' + JSON.stringify({ cookies: Object.keys((state.tradeRepublic && state.tradeRepublic.cookies) || {}), phone: !!(state.tradeRepublic && state.tradeRepublic.phone) }));
+      openModal('trError', `
+        <div class="sheet-head"><h2>Error de Trade Republic</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
+        <div class="card">
+          <div class="hint-box danger" style="word-break:break-word">${C.esc(msg)}</div>
+          <div class="form-actions" style="margin-top:12px">
+            <button class="btn" onclick="App.openLog()">Ver registro</button>
+            <button class="btn btn-primary" onclick="App.closeModal()">Cerrar</button>
+          </div>
+        </div>`);
+      renderApp();
+    }
+  }
+  async function disconnectTr() {
+    const ok = await confirmDialog('Desconectar Trade Republic', 'Se borrarán las cookies de sesión de Trade Republic. Los movimientos y posiciones guardados en local se conservan.', 'Desconectar', true);
+    if (!ok) return;
+    C.trDisconnect(state);
+    await persist();
+    toast('Trade Republic desconectado');
+    renderApp();
+  }
+
   // ---------- Ajustes ----------
   function renderSettings() {
     const info = (typeof AndroidBridge !== 'undefined' && AndroidBridge.getAppInfo) ? (() => { try { return JSON.parse(AndroidBridge.getAppInfo()); } catch (e) { return {}; } })() : {};
@@ -1021,6 +1317,27 @@
     const connections = b.connections || [];
     const bankConfigured = !!(b.appId && b.privateKeyPem);
     let html = '';
+
+    // Trade Republic · Inversiones
+    {
+      const tr = state.tradeRepublic || {};
+      const inv = C.summarizeInvestments(state);
+      const configured = !!(tr.phone && tr.pin);
+      html += `<div class="settings-group"><h3>Trade Republic · Inversiones</h3><div class="card">
+        <div style="display:flex;gap:12px;align-items:center">
+          <div class="row-icon" style="background:#eef2ff">📈</div>
+          <div class="row-main"><div class="row-title">${configured ? 'Trade Republic configurado' : 'Conecta Trade Republic'}</div>
+          <div class="row-sub">${configured ? (tr.lastSyncAt ? `Última sync: ${C.esc(new Date(tr.lastSyncAt).toLocaleString(I.locale()))}` : 'Sin sincronizar todavía') : 'Conexión directa no oficial · solo lectura'}</div></div>
+        </div>
+        ${configured ? `<p class="hint" style="margin:10px 0">Cuenta: ${C.esc(tr.phone)} · ${inv.count} posición${inv.count === 1 ? '' : 'es'} · cartera ${fmtMoney(inv.value)}</p>
+          <div class="inline-actions">
+            <button class="btn btn-sm btn-primary" onclick="App.syncTradeRepublic()">${icon('refresh')} Sincronizar</button>
+            <button class="btn btn-sm" onclick="App.openTrConfigModal()">Editar</button>
+            <button class="btn btn-sm btn-danger" onclick="App.disconnectTr()">Desconectar</button>
+          </div>` : `<p class="hint" style="margin:10px 0">Usa tu teléfono y PIN de Trade Republic y confirma el acceso en su app. Descarga movimientos con su descripción real y tu cartera de inversiones. Si tenías Trade Republic por Enable Banking, desconéctalo para no duplicar.</p>
+          <div class="form-actions"><button class="btn btn-primary" onclick="App.openTrConfigModal()">Configurar Trade Republic</button></div>`}
+      </div></div>`;
+    }
 
     html += `<div class="settings-group"><h3>Banco · Enable Banking</h3>`;
     if (!bankConfigured) {
@@ -1076,8 +1393,8 @@
     state.accounts.forEach(a => {
       const bal = C.computeAccountBalance(state, a);
       html += `<button class="row-item" onclick="App.openAccountModal('${a.id}')">
-        <div class="row-icon">${a.bank ? icon('bank') : (a.type === 'savings' ? '🐖' : a.type === 'credit_card' ? '💳' : a.type === 'cash' ? '💵' : a.type === 'investment' ? '📈' : '🏦')}</div>
-        <div class="row-main"><div class="row-title">${C.esc(a.name)} ${a.bank ? `<span class="badge green">Banco</span>` : ''}</div><div class="row-sub">${C.esc(I.accountType(a.type))}${a.bank && a.bank.mask ? ' · ' + C.esc(a.bank.mask) : ''}</div></div>
+        <div class="row-icon">${a.bank || a.tr ? icon('bank') : (a.type === 'savings' ? '🐖' : a.type === 'credit_card' ? '💳' : a.type === 'cash' ? '💵' : a.type === 'investment' ? '📈' : '🏦')}</div>
+        <div class="row-main"><div class="row-title">${C.esc(a.name)} ${a.bank ? `<span class="badge green">Banco</span>` : (a.tr ? `<span class="badge green">TR</span>` : '')}</div><div class="row-sub">${C.esc(I.accountType(a.type))}${a.bank && a.bank.mask ? ' · ' + C.esc(a.bank.mask) : ''}</div></div>
         <b style="font-size:13.5px">${fmtMoney(bal, a.currency)}</b>
       </button>`;
     });
@@ -1116,7 +1433,10 @@
         <button class="icon-btn" style="width:34px;height:34px;border:0;background:transparent;color:var(--danger)" onclick="App.deleteRule('${r.id}')">${icon('trash')}</button>
       </div>`;
     });
-    html += `</div><button class="btn btn-block" style="margin-top:10px" onclick="App.openRuleModal()">${icon('plus')} Añadir regla</button></div>`;
+    html += `</div><div class="form-actions" style="margin-top:10px">
+      <button class="btn btn-primary" onclick="App.applyRulesNow()">${icon('refresh')} Ejecutar reglas</button>
+      <button class="btn" onclick="App.openRuleModal()">${icon('plus')} Añadir regla</button>
+    </div></div>`;
 
     // Importar / exportar
     html += `<div class="settings-group"><h3>Importar y exportar</h3><div class="card">
@@ -1165,6 +1485,12 @@
         <button class="btn btn-sm" onclick="App.lock()">${icon('lock')} Bloquear ahora</button>
       </div>
       <p class="hint" style="margin-top:10px">${I.tr('Tus datos se guardan cifrados con AES-256-GCM y una clave derivada de tu PIN (PBKDF2-SHA256, 250.000 iteraciones). No permite copias de seguridad de Android y se bloquea sola tras 2 minutos en segundo plano. No hay servidor propio ni cuentas en la nube.')}</p>
+    </div></div>`;
+
+    // Registro de actividad
+    html += `<div class="settings-group"><h3>Registro de actividad</h3><div class="card">
+      <p class="hint" style="margin-bottom:10px">Guarda los últimos avisos y errores (por ejemplo de Trade Republic) para poder revisarlos o copiarlos.</p>
+      <button class="btn btn-block" onclick="App.openLog()">Ver registro</button>
     </div></div>`;
 
     // Acerca de
@@ -1283,7 +1609,9 @@
   function txCatGridHtml() {
     const d = App._txDraft;
     if (d.type === 'transfer') return '<p class="hint">Los traspasos entre cuentas propias no llevan categoría.</p>';
-    const cats = d.type === 'income' ? state.categories : state.categories.filter(c => c.kind === 'expense');
+    const cats = d.type === 'income'
+      ? state.categories.filter(c => c.id !== 'cat_investment_expense')
+      : state.categories.filter(c => c.kind === 'expense');
     return cats.map(c =>
       `<button type="button" class="cat-opt ${d.categoryId === c.id ? 'active' : ''}" onclick="App.txSelectCat('${c.id}')"><span class="emoji">${c.emoji}</span><span class="nm">${C.esc(I.catName(c))}</span></button>`
     ).join('');
@@ -1929,6 +2257,14 @@
     state.rules = state.rules.filter(r => r.id !== id);
     await persist(); toast('Regla borrada'); renderApp();
   }
+  async function applyRulesNow() {
+    if (!state.rules || !state.rules.length) { toast('No hay reglas para ejecutar'); return; }
+    const changed = C.applyRulesToTransactions(state);
+    await persist();
+    if (changed > 0) toast(`${changed} movimiento${changed === 1 ? '' : 's'} actualizado${changed === 1 ? '' : 's'}`, 'success');
+    else toast('Ningún movimiento actualizado');
+    renderApp();
+  }
 
   // ---------- Modal: moneda / cambiar PIN ----------
   function openCurrency() {
@@ -2367,14 +2703,18 @@
     await runSync(conn, conn.initialDays || 730);
   }
   async function syncAllBanks() {
-    const conns = (state.bank.connections || []).filter(c => c.status !== 'expired');
-    if (!conns.length) {
-      const expired = (state.bank.connections || []).length > 0;
+    const allConns = state.bank.connections || [];
+    const conns = allConns.filter(c => c.status !== 'expired');
+    const trCfg = state.tradeRepublic || {};
+    const trConfigured = !!(trCfg.phone && trCfg.pin);
+    if (!conns.length && !trConfigured) {
+      const expired = allConns.length > 0;
       if (expired) { go('settings'); } else { openConnectBank(); }
       return;
     }
-    showSyncModal('Sincronizando bancos…');
+    showSyncModal('Sincronizando conexiones…');
     let totalAccounts = 0, totalImported = 0, totalLinked = 0;
+    let trImported = 0, trPositions = 0, trSynced = false;
     const errors = [];
     try {
       for (const conn of conns) {
@@ -2388,11 +2728,37 @@
         if (summary.errors) errors.push(...summary.errors);
         await persist();
       }
+      if (trConfigured) {
+        try {
+          const summary = await C.trSync(state, {
+            waitSeconds: 55,
+            onStatus: (t) => setSyncText('Trade Republic: ' + t),
+            onProgress: (t) => setSyncText('Trade Republic: ' + t)
+          });
+          trImported = summary.imported || 0;
+          trPositions = summary.positions || 0;
+          if (summary.errors) errors.push(...summary.errors);
+          trSynced = true;
+          await persist();
+        } catch (e) {
+          const msg = e && (e.message || String(e)) || 'Error desconocido';
+          errors.push('Trade Republic: ' + msg);
+          logEvent('error', 'TR sync: ' + (e && e.stack ? e.stack : msg));
+        }
+      }
       closeModal();
       if (errors.length) {
-        toast(`Sincronizado con avisos: ${errors[0]}`, 'error');
+        openModal('syncResult', `
+          <div class="sheet-head"><h2>Resultado de la sincronización</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
+          <div class="card">
+            <div class="hint-box warn" style="margin-bottom:10px">${errors.map(e => C.esc(e)).join('<br>')}</div>
+            <button class="btn btn-primary btn-block" onclick="App.closeModal()">Entendido</button>
+          </div>`);
       } else {
-        toast(`Sincronizado · ${totalAccounts} cuenta(s), ${totalImported} movimiento(s) nuevo(s)${totalLinked ? `, ${totalLinked} traspaso(s)` : ''}`, 'success');
+        const parts = [];
+        if (conns.length) parts.push(`${totalAccounts} cuenta(s), ${totalImported} movimiento(s) nuevo(s)${totalLinked ? `, ${totalLinked} traspaso(s)` : ''}`);
+        if (trSynced) parts.push(`Trade Republic: ${trImported} movimiento(s), ${trPositions} posición(es)`);
+        toast('Sincronizado · ' + parts.join(' · '), 'success');
       }
       renderApp();
     } catch (e) {
@@ -2492,7 +2858,7 @@
     openBudgetModal, saveBudget, deleteBudget,
     openGoalModal, saveGoal, deleteGoal, openGoalContribution, saveContribution,
     openRecurringModal, saveRecurring, deleteRecurring,
-    openRuleModal, saveRule, deleteRule,
+    openRuleModal, saveRule, deleteRule, applyRulesNow,
     openCurrency, saveCurrency, openChangePin, saveNewPin,
     openImport, doImport, exportCSV, openBackup, doBackup, openRestore, doRestore,
     openBankConfig, saveBankConfig, testBankConfig,
@@ -2501,7 +2867,9 @@
     captureScreenshot, confirmScreenshot, openLastScreenshot,
     openDailyBudgetModal, updateDailyPreview, saveDailyBudget, deleteDailyBudget,
     dailyAddExpense, openCashExpense,
-    openMortgageCalc, calcMortgage, openSavingsCalc, calcSavings, setLanguage
+    openMortgageCalc, calcMortgage, openSavingsCalc, calcSavings, setLanguage,
+    openTrConfigModal, saveTrConfig, syncTradeRepublic, disconnectTr, openLog, copyLog, clearLog,
+    shiftInvMonth, setInvFilter, openInvestmentMonthModal
   };
   window.App = App;
   // alias para los botones con onclick="App.closeModal()"
@@ -2512,6 +2880,9 @@
 
   // ---------- arranque ----------
   function boot() {
+    try { C.setLogger(logEvent); } catch (e) { /* opcional */ }
+    window.addEventListener('error', (e) => { logEvent('error', 'JS error: ' + (e.message || (e.error && e.error.message) || e.error)); });
+    window.addEventListener('unhandledrejection', (e) => { const r = e.reason; logEvent('error', 'Promise rechazada: ' + (r && (r.stack || r.message) || r)); });
     if (C.vaultExists()) {
       auth.mode = 'unlock';
       renderAuth();
