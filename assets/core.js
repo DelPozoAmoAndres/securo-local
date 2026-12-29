@@ -473,7 +473,8 @@
       else if (isInv(tx, 'income')) { returned += amt; countReturned++; }
     }
     invested = round2(invested); returned = round2(returned);
-    return { month, invested, returned, net: round2(returned - invested), countInvested, countReturned };
+    const netInvested = round2(invested - returned);
+    return { month, invested, returned, netInvested, net: netInvested, countInvested, countReturned };
   }
   const TR_AUTO_RULES = ['Limit-Buy-Order', 'Tilgung', 'Verkaufsorder', 'Kauforder', 'Zinsen'];
   function ensureTradeRepublicRules(state) {

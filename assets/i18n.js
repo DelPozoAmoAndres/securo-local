@@ -379,6 +379,9 @@
     'Balance del mes': 'Monthly balance', 'Invertido este mes': 'Invested this month',
     'Recuperado este mes': 'Recovered this month', 'Neto': 'Net',
     'Inversiones (compras)': 'Investment purchases',
+    'Flujo neto del mes': 'Net cash flow this month', 'Aportado neto este mes': 'Net contributed this month',
+    'Retirado neto este mes': 'Net withdrawn this month',
+    'Compras − ventas e intereses del mes. Positivo: dinero que has metido en inversiones; negativo: dinero que has sacado.': 'Purchases − sales and interest for the month. Positive: money you put into investments; negative: money you took out.',
     // Países
     'España': 'Spain', 'Portugal': 'Portugal', 'Francia': 'France', 'Alemania': 'Germany', 'Italia': 'Italy',
     'Países Bajos': 'Netherlands', 'Bélgica': 'Belgium', 'Irlanda': 'Ireland', 'Austria': 'Austria',
@@ -487,6 +490,7 @@
     [/^(.+) libres$/, '$1 left'],
     [/ libres\b/g, ' left'],
     [/próximo /g, 'next '],
+    [/Flujo neto del mes · /g, 'Net cash flow this month · '],
     [/Balance del mes · /g, 'Monthly balance · '],
     [/Tope diario = restante ÷ días que quedan/g, 'Daily cap = remaining ÷ days left'],
     [/Última sync: /g, 'Last sync: '],
