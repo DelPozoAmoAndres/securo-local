@@ -405,17 +405,35 @@
     [/nomina|sueldo|salario|paga extra/i, 'cat_salary'],
     [/interes|dividendo|rentabilidad|inversion/i, 'cat_investment']
   ];
-  function autoCategorize(state, description, payee) {
-    const hay = normText(`${description || ''} ${payee || ''}`);
-    if (!hay.trim()) return null;
-    for (const r of state.rules || []) {
-      if (!r.value || !r.categoryId) continue;
-      const needle = normText(r.value);
-      const ok = r.match === 'equals' ? hay.trim() === needle : hay.includes(needle);
-      if (ok) {
+  function ruleMatches(r, description, payee) {
+    if (!r || !r.value || !r.categoryId) return false;
+    const base = r.field === 'payee' ? (payee || '') : (description || '');
+    const hay = normText(base);
+    if (!hay.trim()) return false;
+    const needle = normText(r.value);
+    if (!needle) return false;
+    return r.match === 'equals' ? hay.trim() === needle : hay.includes(needle);
+  }
+  function applyRulesToTransactions(state) {
+    let changed = 0;
+    for (const tx of state.transactions || []) {
+      if (!tx || tx.isGroup || tx.type === 'transfer') continue;
+      for (const r of state.rules || []) {
+        if (!ruleMatches(r, tx.note || '', tx.payee || '')) continue;
         const cat = state.categories.find(c => c.id === r.categoryId);
-        if (cat) return cat.id;
+        if (!cat) continue;
+        if (tx.categoryId !== cat.id) { tx.categoryId = cat.id; changed++; }
+        break;
       }
+    }
+    return changed;
+  }
+  function autoCategorize(state, description, payee) {
+    if (!normText(`${description || ''} ${payee || ''}`).trim()) return null;
+    for (const r of state.rules || []) {
+      if (!ruleMatches(r, description || '', payee || '')) continue;
+      const cat = state.categories.find(c => c.id === r.categoryId);
+      if (cat) return cat.id;
     }
     for (const [re, cid] of BUILTIN_RULES) {
       if (re.test(hay)) {
@@ -2012,7 +2030,7 @@
     defaultCategories, defaultState, normalizeState, validCurrency, safeCurrency,
     txEffectOnAccount, computeAccountBalance, activeAccounts, totalBalance, monthTransactions,
     monthSummary, budgetStatus, goalInfo, nextDateFor, generateRecurring, normText, autoCategorize,
-    txExternalIds, collectExternalIds, textSimilarity, linkTransfers,
+    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions,
     groupMembers, groupAmountFor, recomputeGroup, dissolveGroup,
     dayDiff, daysInclusive, netExpenseOfTx, dailyBudgetInfo, createDailyBudget,
     updateDailyBudget, syncDailyBudget, recalcDailyBudget, dailyBudgetAnalytics,

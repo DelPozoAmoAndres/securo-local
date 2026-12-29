@@ -372,6 +372,8 @@
     'Registro vaciado': 'Log cleared', 'Copiado': 'Copied', 'No hay registros todavía.': 'No log entries yet.',
     'Error de Trade Republic': 'Trade Republic error', 'No hay registros': 'No log entries', 'No se pudo copiar': 'Could not copy',
     'Guarda los últimos avisos y errores (por ejemplo de Trade Republic) para poder revisarlos o copiarlos.': 'Stores recent notices and errors (for example from Trade Republic) so you can review or copy them.',
+    'Ejecutar reglas': 'Run rules', 'Ningún movimiento actualizado': 'No transactions updated',
+    'No hay reglas para ejecutar': 'No rules to run',
     // Países
     'España': 'Spain', 'Portugal': 'Portugal', 'Francia': 'France', 'Alemania': 'Germany', 'Italia': 'Italy',
     'Países Bajos': 'Netherlands', 'Bélgica': 'Belgium', 'Irlanda': 'Ireland', 'Austria': 'Austria',
@@ -464,6 +466,7 @@
     [/^Periodo: /, 'Period: '],
     [/^Sincronizando bancos…$/, 'Syncing banks…'],
     [/^Editando /, 'Editing '],
+    [/^(\d+) movimiento(?:s)? actualizado(?:s)?$/, '$1 transaction(s) updated'],
     [/^Tope diario = restante ÷ días que quedan/, 'Daily cap = remaining ÷ days left'],
     [/^Hoy has gastado (.+); el reparto diario se ha ajustado a (.+) para hoy y los próximos días\.$/, 'Today you spent $1; the daily share has been adjusted to $2 for today and the coming days.'],
     [/Mañana: /g, 'Tomorrow: '],

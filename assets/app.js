@@ -1314,7 +1314,10 @@
         <button class="icon-btn" style="width:34px;height:34px;border:0;background:transparent;color:var(--danger)" onclick="App.deleteRule('${r.id}')">${icon('trash')}</button>
       </div>`;
     });
-    html += `</div><button class="btn btn-block" style="margin-top:10px" onclick="App.openRuleModal()">${icon('plus')} Añadir regla</button></div>`;
+    html += `</div><div class="form-actions" style="margin-top:10px">
+      <button class="btn btn-primary" onclick="App.applyRulesNow()">${icon('refresh')} Ejecutar reglas</button>
+      <button class="btn" onclick="App.openRuleModal()">${icon('plus')} Añadir regla</button>
+    </div></div>`;
 
     // Importar / exportar
     html += `<div class="settings-group"><h3>Importar y exportar</h3><div class="card">
@@ -2133,6 +2136,14 @@
     state.rules = state.rules.filter(r => r.id !== id);
     await persist(); toast('Regla borrada'); renderApp();
   }
+  async function applyRulesNow() {
+    if (!state.rules || !state.rules.length) { toast('No hay reglas para ejecutar'); return; }
+    const changed = C.applyRulesToTransactions(state);
+    await persist();
+    if (changed > 0) toast(`${changed} movimiento${changed === 1 ? '' : 's'} actualizado${changed === 1 ? '' : 's'}`, 'success');
+    else toast('Ningún movimiento actualizado');
+    renderApp();
+  }
 
   // ---------- Modal: moneda / cambiar PIN ----------
   function openCurrency() {
@@ -2696,7 +2707,7 @@
     openBudgetModal, saveBudget, deleteBudget,
     openGoalModal, saveGoal, deleteGoal, openGoalContribution, saveContribution,
     openRecurringModal, saveRecurring, deleteRecurring,
-    openRuleModal, saveRule, deleteRule,
+    openRuleModal, saveRule, deleteRule, applyRulesNow,
     openCurrency, saveCurrency, openChangePin, saveNewPin,
     openImport, doImport, exportCSV, openBackup, doBackup, openRestore, doRestore,
     openBankConfig, saveBankConfig, testBankConfig,
