@@ -1143,8 +1143,11 @@
       if (!state.tradeRepublic) state.tradeRepublic = { phone: '', pin: '', cookies: {}, connected: false, lastSyncAt: null, securitiesAccountNumber: '' };
       state.tradeRepublic.phone = phone;
       state.tradeRepublic.pin = pin;
+      const createdRules = C.ensureTradeRepublicRules(state);
+      if (createdRules > 0) C.applyRulesToTransactions(state);
       await persist();
       closeModal();
+      if (createdRules > 0) toast(`${createdRules} reglas automáticas de Trade Republic creadas`, 'success');
       await syncTradeRepublic();
     } catch (e) { logEvent('error', 'TR config: ' + (e.message || e)); toast(e.message || 'Datos no válidos', 'error'); }
   }

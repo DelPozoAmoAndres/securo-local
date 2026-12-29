@@ -22,6 +22,7 @@
     cat_other: { es: 'Otros gastos', en: 'Other expenses' },
     cat_salary: { es: 'Nómina', en: 'Salary' },
     cat_investment: { es: 'Inversiones', en: 'Investments' },
+    cat_investment_expense: { es: 'Inversiones', en: 'Investments' },
     cat_other_income: { es: 'Otros ingresos', en: 'Other income' }
   };
   const ACCOUNT_TYPES = {

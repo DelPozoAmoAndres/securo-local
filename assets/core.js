@@ -407,7 +407,8 @@
   ];
   function ruleMatches(r, description, payee) {
     if (!r || !r.value || !r.categoryId) return false;
-    const base = r.field === 'payee' ? (payee || '') : (description || '');
+    // "Descripción" busca en la nota/descripción y también en el beneficiario/concepto.
+    const base = r.field === 'payee' ? (payee || '') : `${description || ''} ${payee || ''}`;
     const hay = normText(base);
     if (!hay.trim()) return false;
     const needle = normText(r.value);
@@ -427,6 +428,31 @@
       }
     }
     return changed;
+  }
+  const TR_AUTO_RULES = ['Limit-Buy-Order', 'Tilgung', 'Verkaufsorder', 'Kauforder', 'Zinsen'];
+  function ensureTradeRepublicRules(state) {
+    if (!Array.isArray(state.rules)) state.rules = [];
+    if (!Array.isArray(state.categories)) state.categories = [];
+    let cat = state.categories.find(c => c.id === 'cat_investment_expense');
+    if (!cat) {
+      cat = state.categories.find(c => c.kind === 'expense' && /^(inversiones|investments)$/i.test(normText(c.name).trim()));
+    }
+    if (!cat) {
+      cat = { id: 'cat_investment_expense', name: 'Inversiones', emoji: '📈', color: '#4f46e5', kind: 'expense' };
+      state.categories.push(cat);
+    }
+    let created = 0;
+    for (const term of TR_AUTO_RULES) {
+      const nterm = normText(term);
+      const exists = state.rules.some(r => r && r.field === 'description' && r.match === 'contains' && normText(r.value).trim() === nterm);
+      if (exists) continue;
+      state.rules.push({
+        id: randomId('rule'), field: 'description', match: 'contains',
+        value: term, categoryId: cat.id, auto: true, source: 'trade_republic'
+      });
+      created++;
+    }
+    return created;
   }
   function autoCategorize(state, description, payee) {
     const hay = normText(`${description || ''} ${payee || ''}`);
@@ -916,6 +942,8 @@
     const progress = opts.onProgress || (() => {});
     const tr = state.tradeRepublic;
     const summary = { imported: 0, skipped: 0, positions: 0, balance: 0, errors: [], cashAccount: null };
+    summary.rulesCreated = ensureTradeRepublicRules(state);
+    if (summary.rulesCreated) logLine('info', `TR reglas automáticas creadas: ${summary.rulesCreated}`);
     await trEnsureSession(state, opts);
     progress('Leyendo cuenta de Trade Republic…');
     const acctRes = await trRequest(state, 'GET', '/api/v2/auth/account');
@@ -1019,6 +1047,8 @@
       account.initialBalance = round2(cashBalance - effects);
       account.syncedBalance = cashBalance;
       account.syncedAt = new Date().toISOString();
+      // Aplicar reglas (incluidas las automáticas de TR) a movimientos ya existentes.
+      applyRulesToTransactions(state);
       tr.connected = true;
       tr.lastSyncAt = new Date().toISOString();
       progress('Sincronización terminada');
@@ -2031,7 +2061,7 @@
     defaultCategories, defaultState, normalizeState, validCurrency, safeCurrency,
     txEffectOnAccount, computeAccountBalance, activeAccounts, totalBalance, monthTransactions,
     monthSummary, budgetStatus, goalInfo, nextDateFor, generateRecurring, normText, autoCategorize,
-    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions,
+    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions, ensureTradeRepublicRules, TR_AUTO_RULES,
     groupMembers, groupAmountFor, recomputeGroup, dissolveGroup,
     dayDiff, daysInclusive, netExpenseOfTx, dailyBudgetInfo, createDailyBudget,
     updateDailyBudget, syncDailyBudget, recalcDailyBudget, dailyBudgetAnalytics,
