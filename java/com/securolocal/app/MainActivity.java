@@ -326,6 +326,14 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> webView.evaluateJavascript(js, null));
     }
 
+    private void jsBioError(String cb, String message) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("error", message == null ? "Error biométrico" : message);
+            jsResult(cb, o.toString());
+        } catch (Exception ignored) {}
+    }
+
     private class Bridge {
         @JavascriptInterface
         public void httpRequest(final String callbackId, final String method, final String urlString,
@@ -707,6 +715,56 @@ public class MainActivity extends Activity {
             String c = callbackCaptured;
             callbackCaptured = "";
             return c;
+        }
+
+        @JavascriptInterface
+        public String biometricStatus() {
+            if (Build.VERSION.SDK_INT < 28) return "{\"available\":false,\"enabled\":false}";
+            try {
+                return BiometricAuth.statusJson(MainActivity.this);
+            } catch (Throwable t) {
+                return "{\"available\":false,\"enabled\":false}";
+            }
+        }
+
+        @JavascriptInterface
+        public void biometricDisable() {
+            if (Build.VERSION.SDK_INT < 28) return;
+            try { BiometricAuth.disable(MainActivity.this); } catch (Throwable ignored) {}
+        }
+
+        @JavascriptInterface
+        public void biometricEnroll(final String callbackId, final String pin, final String title,
+                                    final String subtitle, final String negative) {
+            if (Build.VERSION.SDK_INT < 28) {
+                jsBioError(callbackId, "La biometría no está disponible en este dispositivo");
+                return;
+            }
+            runOnUiThread(() -> {
+                try {
+                    BiometricAuth.enroll(MainActivity.this, pin, title, subtitle, negative,
+                            result -> jsResult(callbackId, result.toString()));
+                } catch (Throwable t) {
+                    jsBioError(callbackId, "No se pudo activar el acceso biométrico");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void biometricUnlock(final String callbackId, final String title,
+                                    final String subtitle, final String negative) {
+            if (Build.VERSION.SDK_INT < 28) {
+                jsBioError(callbackId, "La biometría no está disponible en este dispositivo");
+                return;
+            }
+            runOnUiThread(() -> {
+                try {
+                    BiometricAuth.unlock(MainActivity.this, title, subtitle, negative,
+                            result -> jsResult(callbackId, result.toString()));
+                } catch (Throwable t) {
+                    jsBioError(callbackId, "No se pudo iniciar la comprobación biométrica");
+                }
+            });
         }
 
         @JavascriptInterface

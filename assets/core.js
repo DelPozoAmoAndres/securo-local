@@ -2079,6 +2079,35 @@
       if (typeof AndroidBridge !== 'undefined' && AndroidBridge.openImage && uri) AndroidBridge.openImage(uri);
     } catch (e) { /* opcional */ }
   }
+  function biometricStatus() {
+    try {
+      if (typeof AndroidBridge !== 'undefined' && AndroidBridge.biometricStatus) {
+        const raw = AndroidBridge.biometricStatus();
+        const st = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        return { available: !!(st && st.available), enabled: !!(st && st.enabled) };
+      }
+    } catch (e) { /* opcional */ }
+    return { available: false, enabled: false };
+  }
+  function biometricEnrollNative(pin, title, subtitle, negative) {
+    if (typeof AndroidBridge === 'undefined' || !AndroidBridge.biometricEnroll) {
+      return Promise.reject(new Error('Biometría no disponible en este dispositivo'));
+    }
+    const id = randomId('bio');
+    return bridgeCall(id, () => AndroidBridge.biometricEnroll(id, String(pin || ''), title || '', subtitle || '', negative || ''), 120000);
+  }
+  function biometricUnlockNative(title, subtitle, negative) {
+    if (typeof AndroidBridge === 'undefined' || !AndroidBridge.biometricUnlock) {
+      return Promise.reject(new Error('Biometría no disponible en este dispositivo'));
+    }
+    const id = randomId('bio');
+    return bridgeCall(id, () => AndroidBridge.biometricUnlock(id, title || '', subtitle || '', negative || ''), 120000);
+  }
+  function biometricDisableNative() {
+    try {
+      if (typeof AndroidBridge !== 'undefined' && AndroidBridge.biometricDisable) AndroidBridge.biometricDisable();
+    } catch (e) { /* opcional */ }
+  }
   async function httpJson(method, url, headers, body) {
     if (transport) {
       const res = await transport(method, url, headers || {}, body);
@@ -2584,6 +2613,7 @@
     normalizeTrPhone, applyTrDelta, trDeviceInfo, mapTrTimelineItem, summarizeInvestments, trSync, trDisconnect, TR_EVENT_LABELS,
     detectDelimiter, parseCSV, parseDateFlexible, importCSVRows, importOFX, exportCSV,
     setTransport, httpJson, getPublicIp, saveFileNative, takeScreenshotNative, openImageNative, bridgeCall,
+    biometricStatus, biometricEnrollNative, biometricUnlockNative, biometricDisableNative,
     setLogger, logLine, createSocket,
     pemToDer, makeEnableBankingJwt, EBError, ebRequest, ebListAspsps, ebStartAuth,
     ebExchangeCode, ebGetSession, ebGetAccountDetails, ebGetBalances, ebGetTransactions,

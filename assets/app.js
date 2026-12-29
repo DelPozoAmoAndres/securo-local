@@ -22,7 +22,7 @@
     expandedGroups: new Set(),
     mathInitial: null
   };
-  const auth = { mode: 'unlock', buffer: '', first: '', busy: false };
+  const auth = { mode: 'unlock', buffer: '', first: '', busy: false, bioPrompting: false, bioAutoTried: false };
 
   // ---------- iconos ----------
   const ICON_PATHS = {
@@ -51,7 +51,8 @@
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/>',
-    chart: '<path d="M4 19V5M4 19h16"/><path d="m7 15 4-5 3 3 6-7"/>'
+    chart: '<path d="M4 19V5M4 19h16"/><path d="m7 15 4-5 3 3 6-7"/>',
+    fingerprint: '<path d="M12 11a2 2 0 0 0-2 2c0 2.2.4 4.1 1.2 5.6"/><path d="M15.5 12.2A3.5 3.5 0 0 0 9 12c0 2.8.5 5.1 1.5 6.8"/><path d="M18.6 11.5A6.6 6.6 0 0 0 5.8 9.8"/><path d="M19 13.5c0 2.2-.4 4-1 5.4"/><path d="M7.1 6.4A7 7 0 0 0 5 11.4"/>'
   };
   function icon(name, extra) {
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra || ''}>${ICON_PATHS[name] || ''}</svg>`;
@@ -218,6 +219,8 @@
     const note = isSetup && !auth.first
       ? 'Si olvidas el PIN no podrás recuperar los datos salvo que tengas una copia de seguridad.'
       : (!isSetup ? 'Datos cifrados AES-256-GCM en este dispositivo. Sin servidor ni nube.' : '');
+    const bio = !isSetup ? C.biometricStatus() : { available: false, enabled: false };
+    const showBio = !isSetup && bio.available && bio.enabled;
     el.innerHTML = `
       <div class="auth-lang" data-no-i18n>
         <button type="button" class="${curLang === 'es' ? 'active' : ''}" onclick="App.setLanguage('es')">ES</button>
@@ -238,6 +241,7 @@
         </div>
       </div>
       <div class="keypad-wrap">
+        ${showBio ? `<button type="button" class="biometric-btn" onclick="App.biometricUnlock()" ${auth.busy || auth.bioPrompting ? 'disabled' : ''}>${icon('fingerprint')}<span>${I.tr(auth.bioPrompting ? 'Esperando biometría…' : 'Usar huella o rostro')}</span></button>` : ''}
         <div class="keypad">
           ${[1,2,3,4,5,6,7,8,9].map(n => `<button class="key" tabindex="-1" onclick="App.pinKey('${n}')">${n}</button>`).join('')}
           <button class="key ghost" tabindex="-1" onclick="App.pinClear()">Limpiar</button>
@@ -249,6 +253,7 @@
     I.translateDom(el);
     el.scrollTop = 0;
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { el.scrollTop = 0; });
+    if (showBio) maybeAutoBiometric();
   }
   function refreshPinDots() {
     const dots = $('#pin-dots');
@@ -280,16 +285,64 @@
       } catch (e) { auth.busy = false; auth.buffer = ''; renderAuth('No se pudo crear la bóveda: ' + e.message); }
       return;
     }
+    await unlockWithPin(pin, false);
+  }
+  async function unlockWithPin(pin, fromBiometric) {
+    if (auth.busy) return;
     auth.busy = true;
     try {
       const res = await C.unlockVault(pin);
       state = C.normalizeState(res.state);
       vaultKey = res.key;
       auth.buffer = '';
+      auth.bioPrompting = false;
       enterApp();
     } catch (e) {
-      auth.busy = false; auth.buffer = '';
-      renderAuth(e.code === 'BAD_PIN' ? 'PIN incorrecto. Inténtalo de nuevo.' : 'Error al desbloquear: ' + e.message);
+      auth.busy = false; auth.buffer = ''; auth.bioPrompting = false;
+      if (fromBiometric && e && e.code === 'BAD_PIN') {
+        C.biometricDisableNative();
+        renderAuth('El acceso biométrico ya no es válido. Usa tu PIN.');
+      } else {
+        renderAuth(e.code === 'BAD_PIN' ? 'PIN incorrecto. Inténtalo de nuevo.' : 'Error al desbloquear: ' + e.message);
+      }
+    }
+  }
+  function maybeAutoBiometric() {
+    if (auth.mode !== 'unlock' || auth.bioAutoTried || unlocked || auth.busy || auth.bioPrompting) return;
+    const bio = C.biometricStatus();
+    if (!bio.available || !bio.enabled) return;
+    auth.bioAutoTried = true;
+    setTimeout(() => {
+      if (!unlocked && auth.mode === 'unlock' && !auth.busy && !auth.bioPrompting && !(($('#modal-root') || {}).innerHTML || '').trim()) {
+        triggerBiometricUnlock();
+      }
+    }, 350);
+  }
+  async function triggerBiometricUnlock() {
+    if (unlocked || auth.mode !== 'unlock' || auth.busy || auth.bioPrompting) return;
+    const bio = C.biometricStatus();
+    if (!bio.available || !bio.enabled) { renderAuth(); return; }
+    auth.bioAutoTried = true;
+    auth.bioPrompting = true;
+    const btn = $('.biometric-btn'); if (btn) { btn.disabled = true; }
+    try {
+      const res = await C.biometricUnlockNative(I.tr('Desbloquear Securo Local'), I.tr('Usa tu huella o rostro'), I.tr('Usar PIN'));
+      const pin = res && res.pin;
+      if (!/^\d{6}$/.test(String(pin || ''))) throw new Error('Credencial biométrica no válida');
+      auth.bioPrompting = false;
+      await unlockWithPin(pin, true);
+    } catch (e) {
+      auth.bioPrompting = false;
+      const msg = (e && e.message) ? String(e.message) : '';
+      if (/cancel/i.test(msg)) {
+        renderAuth();
+      } else if (/válida|cambi|activado|disponible/i.test(msg)) {
+        if (/válida|cambi|activado/i.test(msg)) C.biometricDisableNative();
+        renderAuth(msg);
+      } else {
+        toast('No se pudo desbloquear con biometría', 'error');
+        renderAuth();
+      }
     }
   }
   function enterApp() {
@@ -334,13 +387,14 @@
       } catch (e) {}
     }
   }
-  function lockApp() {
+  function lockApp(skipBio) {
     if (!unlocked) return;
     unlocked = false; state = null; vaultKey = null; bankFlow = null;
     stopBankPolling();
     if (typeof AndroidBridge !== 'undefined' && AndroidBridge.stopCallbackServer) { try { AndroidBridge.stopCallbackServer(); } catch (e) {} }
     closeModal();
     auth.mode = 'unlock'; auth.buffer = ''; auth.first = ''; auth.busy = false;
+    auth.bioPrompting = false; auth.bioAutoTried = !!skipBio;
     $('#app-shell').classList.add('hidden');
     $('#bottom-nav').classList.add('hidden');
     $('#fab').classList.add('hidden');
@@ -1479,14 +1533,28 @@
     </div></div>`;
 
     // Seguridad
-    html += `<div class="settings-group"><h3>Seguridad</h3><div class="card">
+    {
+      const bio = C.biometricStatus();
+      const bioRow = bio.available
+        ? `<div class="row-item" style="padding-left:2px;padding-right:2px">
+            <div class="row-icon" style="background:#eef2ff">${icon('fingerprint')}</div>
+            <div class="row-main"><div class="row-title">${I.tr('Acceso biométrico')}</div><div class="row-sub">${I.tr(bio.enabled ? 'Huella o rostro activados' : 'Desbloqueo con huella o rostro')}</div></div>
+            <button class="btn btn-sm ${bio.enabled ? 'btn-danger' : 'btn-primary'}" onclick="App.toggleBiometric()">${I.tr(bio.enabled ? 'Desactivar' : 'Activar')}</button>
+          </div>`
+        : `<div class="row-item" style="padding-left:2px;padding-right:2px;opacity:.65">
+            <div class="row-icon" style="background:#eef2ff">${icon('fingerprint')}</div>
+            <div class="row-main"><div class="row-title">${I.tr('Acceso biométrico')}</div><div class="row-sub">${I.tr('No disponible en este dispositivo')}</div></div>
+          </div>`;
+      html += `<div class="settings-group"><h3>Seguridad</h3><div class="card" style="padding-top:6px;padding-bottom:6px">
+      ${bioRow}
+      <div class="divider" style="margin:4px 0 10px"></div>
       <div class="inline-actions" style="margin-top:0">
         <button class="btn btn-sm" onclick="App.openChangePin()">${icon('lock')} Cambiar PIN</button>
         <button class="btn btn-sm" onclick="App.lock()">${icon('lock')} Bloquear ahora</button>
       </div>
       <p class="hint" style="margin-top:10px">${I.tr('Tus datos se guardan cifrados con AES-256-GCM y una clave derivada de tu PIN (PBKDF2-SHA256, 250.000 iteraciones). No permite copias de seguridad de Android y se bloquea sola tras 2 minutos en segundo plano. No hay servidor propio ni cuentas en la nube.')}</p>
     </div></div>`;
-
+    }
     // Registro de actividad
     html += `<div class="settings-group"><h3>Registro de actividad</h3><div class="card">
       <p class="hint" style="margin-bottom:10px">Guarda los últimos avisos y errores (por ejemplo de Trade Republic) para poder revisarlos o copiarlos.</p>
@@ -2299,8 +2367,64 @@
     try {
       const res = await C.changePin(state, p1);
       vaultKey = res.key;
-      closeModal(); toast('PIN actualizado', 'success');
+      const bio = C.biometricStatus();
+      if (bio.available && bio.enabled) {
+        closeModal();
+        try {
+          await C.biometricEnrollNative(p1, I.tr('Actualizar acceso biométrico'), I.tr('Confirma tu huella o rostro'), I.tr('Cancelar'));
+          toast('PIN actualizado', 'success');
+        } catch (e) {
+          C.biometricDisableNative();
+          const msg = (e && e.message) || '';
+          if (/cancel/i.test(msg)) toast('PIN actualizado · vuelve a activar el acceso biométrico');
+          else toast('PIN actualizado · vuelve a activar el acceso biométrico', 'error');
+        }
+        renderApp();
+      } else {
+        closeModal(); toast('PIN actualizado', 'success');
+      }
     } catch (e) { toast('No se pudo cambiar: ' + e.message, 'error'); }
+  }
+  function toggleBiometric() {
+    const bio = C.biometricStatus();
+    if (!bio.available) { toast('La biometría no está disponible en este dispositivo', 'error'); return; }
+    if (bio.enabled) {
+      C.biometricDisableNative();
+      toast('Acceso biométrico desactivado', 'success');
+      renderApp();
+      return;
+    }
+    openBiometricEnable();
+  }
+  function openBiometricEnable() {
+    openModal('bioPin', `
+      <div class="sheet-head"><h2>Activar acceso biométrico</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
+      <form onsubmit="App.saveBiometricEnable(event)">
+        ${field('PIN actual', `<input class="input" id="bio-pin" type="password" inputmode="numeric" maxlength="6" pattern="\\d{6}" required autocomplete="current-password">`)}
+        <p class="hint" style="margin-bottom:12px">Confirma tu PIN y después tu huella o rostro. Tu PIN se guardará cifrado con una clave protegida por la biometría del dispositivo.</p>
+        <div class="form-actions"><button type="button" class="btn" onclick="App.closeModal()">Cancelar</button><button type="submit" class="btn btn-primary">Activar</button></div>
+      </form>`);
+  }
+  async function saveBiometricEnable(ev) {
+    ev.preventDefault();
+    const pin = (($('#bio-pin') || {}).value || '').trim();
+    if (!/^\d{6}$/.test(pin)) { toast('El PIN debe tener 6 dígitos', 'error'); return; }
+    try {
+      const check = await C.unlockVault(pin);
+      if (!check || !check.key) throw new Error('PIN incorrecto');
+    } catch (e) {
+      toast(e && e.code === 'BAD_PIN' ? 'PIN incorrecto' : 'No se pudo comprobar el PIN', 'error');
+      return;
+    }
+    closeModal();
+    try {
+      await C.biometricEnrollNative(pin, I.tr('Activar acceso biométrico'), I.tr('Confirma tu huella o rostro'), I.tr('Cancelar'));
+      toast('Acceso biométrico activado', 'success');
+    } catch (e) {
+      const msg = (e && e.message) || '';
+      if (!/cancel/i.test(msg)) toast('No se pudo activar: ' + msg, 'error');
+    }
+    renderApp();
   }
 
   // ---------- Importar / exportar / copias ----------
@@ -2841,7 +2965,7 @@
 
   // ---------- API pública de la UI ----------
   const App = {
-    go, lock: lockApp, closeModal,
+    go, lock: () => lockApp(true), closeModal,
     pinKey(d) { if (auth.busy || auth.buffer.length >= 6) return; auth.buffer += d; refreshPinDots(); if (auth.buffer.length === 6) setTimeout(pinSubmit, 120); },
     pinBack() { if (auth.busy) return; auth.buffer = auth.buffer.slice(0, -1); refreshPinDots(); },
     pinClear() { if (auth.busy) return; auth.buffer = ''; refreshPinDots(); },
@@ -2860,6 +2984,7 @@
     openRecurringModal, saveRecurring, deleteRecurring,
     openRuleModal, saveRule, deleteRule, applyRulesNow,
     openCurrency, saveCurrency, openChangePin, saveNewPin,
+    biometricUnlock: triggerBiometricUnlock, toggleBiometric, openBiometricEnable, saveBiometricEnable,
     openImport, doImport, exportCSV, openBackup, doBackup, openRestore, doRestore,
     openBankConfig, saveBankConfig, testBankConfig,
     openConnectBank, loadBanks, filterBanks, startBankAuth, reconnectBank,
@@ -2883,6 +3008,7 @@
     try { C.setLogger(logEvent); } catch (e) { /* opcional */ }
     window.addEventListener('error', (e) => { logEvent('error', 'JS error: ' + (e.message || (e.error && e.error.message) || e.error)); });
     window.addEventListener('unhandledrejection', (e) => { const r = e.reason; logEvent('error', 'Promise rechazada: ' + (r && (r.stack || r.message) || r)); });
+    auth.bioAutoTried = false;
     if (C.vaultExists()) {
       auth.mode = 'unlock';
       renderAuth();

@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/DelPozoAmoAndres/securo-local/releases"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white"></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.0-0f9d7a?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.1-0f9d7a?style=for-the-badge">
   <img alt="Local-first" src="https://img.shields.io/badge/local--first-no%20server-0b3d2e?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=for-the-badge">
 </p>
@@ -38,6 +38,7 @@
 - **No server, no accounts, no cloud.** Everything runs on your phone.
 - Vault encrypted with **AES-256-GCM** and a key derived from your PIN using **PBKDF2-SHA256** (250,000 iterations).
 - 6-digit PIN and auto-lock after 2 minutes in the background.
+- Optional **biometric unlock** (fingerprint/face, Android 9+) backed by an Android Keystore key that requires biometric confirmation; the PIN remains the fallback.
 - No ads, no analytics, no telemetry.
 - **Encrypted backups** (`.securobak`) and CSV export.
 
@@ -195,8 +196,17 @@ securo-local/
 
 ## 🗺️ Ideas for the future
 
-- Daily budget widget and spending notifications.
-- Historical charts and net worth.
+- **Alerts and notifications**: budget warnings, daily allowance reminders and upcoming recurring payments.
+- **Historical charts and net worth**: monthly/yearly evolution, savings rate and spending trends.
+- **Investment analytics**: allocation by sector, region and asset type, plus time-weighted return (TWR), XIRR and a dividend calendar.
+- **Encrypted multi-device sync**: optional end-to-end encrypted sync between phones with no readable server data.
+- **Rules 2.0**: amount conditions, regex matching and a preview before running rules on existing transactions.
+- **Receipt attachments**: photos and PDF receipts attached to transactions and stored encrypted on-device.
+- **Tax summary**: capital gains, dividends and deductible expenses grouped for tax reporting.
+- **Split transactions**: split a single purchase across multiple categories or goals.
+- **More home-screen widgets**: net worth, monthly budget summary and upcoming bills.
+- **FIRE / projections**: savings projections and financial independence calculator.
+- **Broker statement import**: PDF/CSV import for brokers without a direct connector.
 
 ---
 
