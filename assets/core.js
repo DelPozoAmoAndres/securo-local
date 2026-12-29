@@ -225,7 +225,7 @@
       accounts: [], categories: defaultCategories(), transactions: [], budgets: [], goals: [],
       recurring: [], rules: [],
       dailyBudget: null,
-      investments: { positions: [], lastSyncAt: null, source: 'trade_republic', trTrades: [], trOpenOrders: [], trChart: null, trLedgerComplete: false },
+      investments: { positions: [], lastSyncAt: null, source: 'trade_republic', trTrades: [], trOpenOrders: [], trChart: null, trPerf1m: null, trLedgerComplete: false },
       tradeRepublic: { phone: '', pin: '', cookies: {}, connected: false, lastSyncAt: null, securitiesAccountNumber: '' },
       bank: { appId: '', privateKeyPem: '', connections: [] },
       meta: {}
@@ -246,11 +246,12 @@
     const out = Object.assign(d, s || {});
     out.settings = Object.assign(d.settings, out.settings || {});
     out.bank = Object.assign({ appId: '', privateKeyPem: '', connections: [] }, out.bank || {});
-    out.investments = Object.assign({ positions: [], lastSyncAt: null, source: 'trade_republic', trTrades: [], trOpenOrders: [], trChart: null, trLedgerComplete: false }, out.investments || {});
+    out.investments = Object.assign({ positions: [], lastSyncAt: null, source: 'trade_republic', trTrades: [], trOpenOrders: [], trChart: null, trPerf1m: null, trLedgerComplete: false }, out.investments || {});
     if (!Array.isArray(out.investments.positions)) out.investments.positions = [];
     if (!Array.isArray(out.investments.trTrades)) out.investments.trTrades = [];
     if (!Array.isArray(out.investments.trOpenOrders)) out.investments.trOpenOrders = [];
     if (out.investments.trChart && typeof out.investments.trChart !== 'object') out.investments.trChart = null;
+    if (out.investments.trPerf1m && typeof out.investments.trPerf1m !== 'object') out.investments.trPerf1m = null;
     if (typeof out.investments.trLedgerComplete !== 'boolean') out.investments.trLedgerComplete = false;
     out.tradeRepublic = Object.assign({ phone: '', pin: '', cookies: {}, connected: false, lastSyncAt: null, securitiesAccountNumber: '' }, out.tradeRepublic || {});
     if (!out.tradeRepublic.cookies || typeof out.tradeRepublic.cookies !== 'object') out.tradeRepublic.cookies = {};
@@ -539,6 +540,14 @@
       sellsCount, buysCount, buys: round2(buys), sells: round2(sells), hasTrades: list.length > 0, costKnown
     };
   }
+  function trParseMaybeNum(v) {
+    if (v == null || v === '') return null;
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    const n = Number(String(v).replace(',', '.'));
+    if (isFinite(n)) return n;
+    const g = trParseGermanNumber(v);
+    return isFinite(g) ? g : null;
+  }
   function trNormalizeChartPoints(points) {
     const out = [];
     for (const p of Array.isArray(points) ? points : []) {
@@ -551,7 +560,10 @@
       const net = Number(netRaw);
       if (!isFinite(net)) continue;
       const cash = Number(p.cashBalance ?? p.cash ?? 0);
-      out.push({ t, net, cash: isFinite(cash) ? cash : 0 });
+      const perfRaw = p.performance && typeof p.performance === 'object' ? p.performance : null;
+      const perfAbs = perfRaw ? trParseMaybeNum(perfRaw.absoluteValue ?? perfRaw.absolute) : null;
+      const perfRel = perfRaw ? trParseMaybeNum(perfRaw.relativeValue ?? perfRaw.relative) : null;
+      out.push({ t, net, cash: isFinite(cash) ? cash : 0, perfAbs, perfRel });
     }
     out.sort((a, b) => a.t - b.t);
     const dedup = [];
@@ -575,9 +587,12 @@
       else if (d < next) { if (!end || p.t >= end.t) end = p; }
     }
     if (!start || !end || end.t <= start.t) return null;
+    const perfDelta = (start.perfAbs != null && end.perfAbs != null && isFinite(start.perfAbs) && isFinite(end.perfAbs))
+      ? round2(end.perfAbs - start.perfAbs) : null;
     return {
       startNet: Number(start.net), endNet: Number(end.net), startT: start.t, endT: end.t,
-      startDate: trBerlinDate(start.t), endDate: trBerlinDate(end.t)
+      startDate: trBerlinDate(start.t), endDate: trBerlinDate(end.t), perfDelta,
+      endPerfAbs: end.perfAbs, endPerfRel: end.perfRel
     };
   }
   function parseTrOpenOrder(o, positions) {
@@ -628,9 +643,13 @@
     const chart = trChartMonth(state, month);
     let securitiesPnl = null;
     if (chart) {
-      // Variación de la cartera de valores: valor final − valor inicial − compras + ventas.
-      // Las compras y ventas salen de los movimientos de inversión del mes (netos de comisiones).
-      securitiesPnl = round2(chart.endNet - chart.startNet - summary.invested + summary.sold);
+      if (chart.perfDelta != null) {
+        // Rendimiento absoluto oficial de Trade Republic (incluye dividendos, comisiones e impuestos).
+        securitiesPnl = round2(chart.perfDelta - summary.interest);
+      } else {
+        // Sin campo performance: valor final − valor inicial − compras + ventas.
+        securitiesPnl = round2(chart.endNet - chart.startNet - summary.invested + summary.sold);
+      }
     }
     const interest = summary.interest;
     let unrealized = null;
@@ -644,10 +663,13 @@
     const openOrders = Array.isArray(inv.trOpenOrders) ? inv.trOpenOrders : [];
     const pendingSells = openOrders.filter(o => o && o.side === 'sell');
     const pendingSellValue = round2(pendingSells.reduce((s, o) => s + (Number(o.estimatedValue) || 0), 0));
+    const perf1m = inv.trPerf1m && inv.trPerf1m.absolute != null && isFinite(Number(inv.trPerf1m.absolute))
+      ? { absolute: round2(Number(inv.trPerf1m.absolute)), relative: trParseMaybeNum(inv.trPerf1m.relative), at: inv.trPerf1m.at || null }
+      : null;
     return {
       month, invested: summary.invested, sold: summary.sold, interest,
       realized, unrealized, securitiesPnl, result,
-      chartAvailable: !!chart, hasLedger: ledger.hasTrades,
+      chartAvailable: !!chart, hasLedger: ledger.hasTrades, perf1m,
       pendingSellValue, pendingSellCount: pendingSells.length, pendingSells
     };
   }
@@ -1294,6 +1316,26 @@
     const pnlPct = invested > 0 ? round2((pnl / invested) * 100) : 0;
     return { positions, count: positions.length, value, invested, pnl, pnlPct };
   }
+  async function trFetchChartRange(state, secAccNo, currency, range) {
+    const q = `secAccNo=${encodeURIComponent(String(secAccNo))}&range=${encodeURIComponent(range)}&currency=${encodeURIComponent(currency)}`;
+    const paths = [`/api-gateway/portfolio-chart/v2/chart?${q}`, `/api-gateway/portfolio-chart/v2?${q}`];
+    let lastStatus = 0;
+    for (const path of paths) {
+      try {
+        const res = await trRequest(state, 'GET', path);
+        lastStatus = res.status;
+        if (!res.ok) continue;
+        const raw = res.body;
+        const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.points) ? raw.points : null);
+        if (!list) continue;
+        const points = trNormalizeChartPoints(list);
+        if (points.length) return { points, status: res.status };
+      } catch (e) {
+        logLine('warn', 'TR chart: ' + e.message);
+      }
+    }
+    return { points: [], status: lastStatus };
+  }
   async function trSync(state, opts) {
     opts = opts || {};
     const progress = opts.onProgress || (() => {});
@@ -1478,19 +1520,23 @@
       if (!incremental && !detailFailed) invStore.trLedgerComplete = true;
       if (!incremental && detailFailed) logLine('warn', 'TR libro de operaciones incompleto; se reintentará en la próxima sincronización');
 
-      // Historial de valor de la cartera (Trade Republic portfolio chart) para calcular la variación del mes.
+      // Historial de valor de la cartera (Trade Republic portfolio chart) y rendimiento oficial.
       try {
         progress('Leyendo historial de la cartera…');
-        const chartPath = `/api-gateway/portfolio-chart/v2/chart?secAccNo=${encodeURIComponent(String(secAccNo))}&range=1y&currency=${encodeURIComponent(cashCurrency)}`;
-        const chartRes = await trRequest(state, 'GET', chartPath);
-        if (chartRes.ok && chartRes.body && Array.isArray(chartRes.body.points)) {
-          const points = trNormalizeChartPoints(chartRes.body.points);
-          if (points.length) {
-            invStore.trChart = { fetchedAt: new Date().toISOString(), currency: cashCurrency, range: '1y', points };
-            logLine('info', `TR historial de cartera: ${points.length} punto(s)`);
-          }
+        const chart1y = await trFetchChartRange(state, secAccNo, cashCurrency, '1y');
+        if (chart1y.points.length) {
+          invStore.trChart = { fetchedAt: new Date().toISOString(), currency: cashCurrency, range: '1y', points: chart1y.points };
+          logLine('info', `TR historial de cartera: ${chart1y.points.length} punto(s)`);
         } else {
-          logLine('warn', `TR historial de cartera no disponible (HTTP ${chartRes.status})`);
+          logLine('warn', `TR historial de cartera no disponible (HTTP ${chart1y.status})`);
+        }
+        const chart1m = await trFetchChartRange(state, secAccNo, cashCurrency, '1m');
+        const last1m = chart1m.points.length ? chart1m.points[chart1m.points.length - 1] : null;
+        if (last1m && last1m.perfAbs != null) {
+          invStore.trPerf1m = { fetchedAt: new Date().toISOString(), range: '1m', at: last1m.t, absolute: last1m.perfAbs, relative: last1m.perfRel };
+          logLine('info', `TR rendimiento 1M: ${invStore.trPerf1m.absolute}`);
+        } else {
+          logLine('warn', 'TR rendimiento 1M sin dato de performance');
         }
       } catch (e) {
         summary.errors.push('Historial: ' + e.message);

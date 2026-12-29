@@ -1126,6 +1126,7 @@
       ${perf.unrealized != null ? `<div class="kv"><span>Variación de cartera</span><b style="color:${perf.unrealized >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.unrealized)}</b></div>` : ''}
       <div class="divider" style="margin:8px 0"></div>
       <div class="kv"><span><b>Ganancia / pérdida del mes</b></span><b style="font-size:17px;color:${perf.result >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.result)}</b></div>
+      ${invMonth === C.todayISO().slice(0, 7) && perf.perf1m ? `<div class="kv" style="margin-top:4px"><span class="hint" style="display:inline">Últimos 30 días (Trade Republic)</span><b style="color:${perf.perf1m.absolute >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.perf1m.absolute)}</b></div>` : ''}
       ${perf.pendingSellCount
         ? `<div class="kv" style="margin-top:7px"><span>Pendiente de venta <span class="hint" style="display:inline">· ${perf.pendingSellCount} ${I.tr(perf.pendingSellCount === 1 ? 'orden' : 'órdenes')}</span></span><b>${fmtMoney(perf.pendingSellValue)}</b></div>
            <div class="hint" style="margin-top:2px">No cuenta en el resultado hasta que se ejecute.</div>`
