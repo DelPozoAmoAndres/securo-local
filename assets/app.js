@@ -1066,7 +1066,8 @@
     const inv = C.summarizeInvestments(state);
     const tr = state.tradeRepublic || {};
     const configured = !!(tr.phone && tr.pin);
-    if (!inv.positions.length) {
+    const invTxs = C.investmentTransactions(state);
+    if (!inv.positions.length && !invTxs.length) {
       return `<div class="card" style="text-align:center;padding:24px 18px">
         <div style="font-size:40px;margin-bottom:6px">📈</div>
         <h2 style="font-size:18px">Inversiones</h2>
@@ -1077,14 +1078,22 @@
     }
     const positions = inv.positions.slice().sort((a, b) => (Number(b.marketValue) || 0) - (Number(a.marketValue) || 0));
     const totalValue = Math.max(1, inv.value || 1);
-    let html = `<div class="balance-card" style="background:linear-gradient(145deg,#1e1b4b 0%,#3730a3 60%,#4f46e5 100%);box-shadow:0 12px 28px rgba(49,46,129,.28)">
-      <div class="balance-label">Valor de la cartera</div>
-      <div class="balance-amount">${fmtMoney(inv.value)}</div>
-      <div class="balance-row">
-        <div class="balance-chip"><small>Invertido</small><b>${fmtMoney(inv.invested)}</b></div>
-        <div class="balance-chip"><small>Ganancia / pérdida</small><b>${inv.pnl >= 0 ? '+' : ''}${fmtMoney(inv.pnl)} (${inv.pnlPct >= 0 ? '+' : ''}${String(inv.pnlPct).replace('.', ',')} %)</b></div>
-      </div>
-    </div>`;
+    let html = '';
+    if (positions.length) {
+      html += `<div class="balance-card" style="background:linear-gradient(145deg,#1e1b4b 0%,#3730a3 60%,#4f46e5 100%);box-shadow:0 12px 28px rgba(49,46,129,.28)">
+        <div class="balance-label">Valor de la cartera</div>
+        <div class="balance-amount">${fmtMoney(inv.value)}</div>
+        <div class="balance-row">
+          <div class="balance-chip"><small>Invertido</small><b>${fmtMoney(inv.invested)}</b></div>
+          <div class="balance-chip"><small>Ganancia / pérdida</small><b>${inv.pnl >= 0 ? '+' : ''}${fmtMoney(inv.pnl)} (${inv.pnlPct >= 0 ? '+' : ''}${String(inv.pnlPct).replace('.', ',')} %)</b></div>
+        </div>
+      </div>`;
+    } else {
+      html += `<div class="card" style="text-align:center;padding:16px">
+        <div class="hint" style="margin-bottom:10px">Sin posiciones sincronizadas todavía.</div>
+        <button class="btn btn-sm btn-primary" onclick="${configured ? 'App.syncTradeRepublic()' : 'App.openTrConfigModal()'}">${configured ? 'Sincronizar Trade Republic' : 'Configurar Trade Republic'}</button>
+      </div>`;
+    }
     const mInv = C.investmentMonthSummary(state, C.todayISO().slice(0, 7));
     const netInv = mInv.netInvested;
     const flowLabel = netInv >= 0 ? 'Aportado neto este mes' : 'Retirado neto este mes';
@@ -1096,11 +1105,12 @@
       </div>
       <div class="hint" style="margin-top:4px">Compras − ventas e intereses del mes. Positivo: dinero que has metido en inversiones; negativo: dinero que has sacado.</div>
     </div>`;
-    html += `<div class="section-head">
-      <h2>Posiciones <span class="hint" style="font-weight:500">· ${positions.length}</span></h2>
-      <button class="link-btn" onclick="App.syncTradeRepublic()">${icon('refresh')} Sincronizar</button>
-    </div>`;
-    html += `<div class="card" style="padding:0 16px">`;
+    if (positions.length) {
+      html += `<div class="section-head">
+        <h2>Posiciones <span class="hint" style="font-weight:500">· ${positions.length}</span></h2>
+        <button class="link-btn" onclick="App.syncTradeRepublic()">${icon('refresh')} Sincronizar</button>
+      </div>`;
+      html += `<div class="card" style="padding:0 16px">`;
     positions.forEach((p, idx) => {
       const pnl = C.round2((Number(p.marketValue) || 0) - (Number(p.invested) || 0));
       const pnlPct = (Number(p.invested) || 0) > 0 ? C.round2((pnl / Number(p.invested)) * 100) : 0;
@@ -1128,7 +1138,16 @@
         <div class="bar" style="height:5px;margin-top:9px"><span style="width:${weight}%;background:#4f46e5"></span></div>
       </div>`;
     });
-    html += `</div>`;
+      html += `</div>`;
+    }
+    html += `<div class="section-head">
+      <h2>Movimientos de inversión <span class="hint" style="font-weight:500">· ${invTxs.length}</span></h2>
+    </div>`;
+    if (!invTxs.length) {
+      html += `<div class="card empty">Sin movimientos de inversión todavía.</div>`;
+    } else {
+      html += `<div class="card"><div class="list">${invTxs.map(txRowHtml).join('')}</div></div>`;
+    }
     html += `<div class="hint" style="text-align:center;margin-top:12px">Datos de Trade Republic${tr.lastSyncAt ? ' · última sync: ' + C.esc(new Date(tr.lastSyncAt).toLocaleString(I.locale())) : ''}</div>`;
     return html;
   }

@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/DelPozoAmoAndres/securo-local/releases"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white"></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.11-0f9d7a?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.12-0f9d7a?style=for-the-badge">
   <img alt="Local-first" src="https://img.shields.io/badge/local--first-no%20server-0b3d2e?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=for-the-badge">
 </p>

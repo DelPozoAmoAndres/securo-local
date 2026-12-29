@@ -465,6 +465,11 @@
     }
     return changed;
   }
+  function investmentTransactions(state) {
+    return (state.transactions || [])
+      .filter(tx => tx && !tx.isGroup && isInvestmentTx(state, tx))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  }
   function investmentMonthSummary(state, ym) {
     const month = ym || todayISO().slice(0, 7);
     let invested = 0, returned = 0, countInvested = 0, countReturned = 0;
@@ -2120,7 +2125,7 @@
     defaultCategories, defaultState, normalizeState, validCurrency, safeCurrency,
     txEffectOnAccount, computeAccountBalance, activeAccounts, totalBalance, monthTransactions,
     monthSummary, budgetStatus, goalInfo, nextDateFor, generateRecurring, normText, autoCategorize,
-    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions, ensureTradeRepublicRules, TR_AUTO_RULES, investCategoryForType, investmentMonthSummary, isInvestmentTx,
+    txExternalIds, collectExternalIds, textSimilarity, linkTransfers, ruleMatches, applyRulesToTransactions, ensureTradeRepublicRules, TR_AUTO_RULES, investCategoryForType, investmentMonthSummary, investmentTransactions, isInvestmentTx,
     groupMembers, groupAmountFor, recomputeGroup, dissolveGroup,
     dayDiff, daysInclusive, netExpenseOfTx, dailyBudgetInfo, createDailyBudget,
     updateDailyBudget, syncDailyBudget, recalcDailyBudget, dailyBudgetAnalytics,
