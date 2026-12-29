@@ -1117,21 +1117,17 @@
     }
     const perf = C.investmentMonthPerformance(state, invMonth);
     const signMoney = (v) => `${v > 0 ? '+' : ''}${fmtMoney(v)}`;
-    html += `<div class="card" style="margin-top:12px;padding:13px 16px">
-      <div class="hint" style="margin-bottom:8px">Balance del mes · ${C.esc(monthLabel(perf.month))}</div>
-      <div class="kv"><span>Total invertido</span><b>${fmtMoney(perf.invested)}</b></div>
-      <div class="kv"><span>Total vendido</span><b>${fmtMoney(perf.sold)}</b></div>
-      ${perf.realized != null ? `<div class="kv"><span>Ganancia / pérdida realizada</span><b style="color:${perf.realized >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.realized)}</b></div>` : ''}
-      <div class="kv"><span>Dividendos e intereses</span><b>${signMoney(perf.interest)}</b></div>
-      ${perf.unrealized != null ? `<div class="kv"><span>Variación de cartera</span><b style="color:${perf.unrealized >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.unrealized)}</b></div>` : ''}
-      <div class="divider" style="margin:8px 0"></div>
-      <div class="kv"><span><b>Ganancia / pérdida del mes</b></span><b style="font-size:17px;color:${perf.result >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.result)}</b></div>
-      ${invMonth === C.todayISO().slice(0, 7) && perf.perf1m ? `<div class="kv" style="margin-top:4px"><span class="hint" style="display:inline">Últimos 30 días (Trade Republic)</span><b style="color:${perf.perf1m.absolute >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.perf1m.absolute)}</b></div>` : ''}
-      ${perf.pendingSellCount
-        ? `<div class="kv" style="margin-top:7px"><span>Pendiente de venta <span class="hint" style="display:inline">· ${perf.pendingSellCount} ${I.tr(perf.pendingSellCount === 1 ? 'orden' : 'órdenes')}</span></span><b>${fmtMoney(perf.pendingSellValue)}</b></div>
-           <div class="hint" style="margin-top:2px">No cuenta en el resultado hasta que se ejecute.</div>`
-        : `<div class="kv" style="margin-top:7px"><span>Pendiente de venta</span><span class="hint" style="display:inline">Ninguna</span></div>`}
-      ${!perf.chartAvailable ? `<div class="hint" style="margin-top:6px">Sin histórico de cartera; se muestra solo lo realizado.</div>` : ''}
+    html += `<div class="card inv-month-card" role="button" tabindex="0" onclick="App.openInvestmentMonthModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.openInvestmentMonthModal();}">
+      <div class="inv-month-head">
+        <div class="hint">Balance del mes · ${C.esc(monthLabel(perf.month))}</div>
+        <span class="inv-month-more">${I.tr('Ver detalle')} ${icon('chevron')}</span>
+      </div>
+      <div class="inv-month-main">
+        <span>${I.tr('Ganancia / pérdida del mes')}</span>
+        <b style="color:${perf.result >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.result)}</b>
+      </div>
+      <div class="hint" style="margin-top:5px">${I.tr('Invertido')} ${fmtMoney(perf.invested)} · ${I.tr('Vendido')} ${fmtMoney(perf.sold)}</div>
+      ${perf.pendingSellCount ? `<div class="hint" style="margin-top:2px">${I.tr('Pendiente de venta')}: <b>${fmtMoney(perf.pendingSellValue)}</b> · ${perf.pendingSellCount} ${I.tr(perf.pendingSellCount === 1 ? 'orden' : 'órdenes')}</div>` : ''}
     </div>`;
     if (positions.length) {
       html += `<div class="section-head">
@@ -1189,6 +1185,33 @@
     }
     html += `<div class="hint" style="text-align:center;margin-top:12px">Datos de Trade Republic${tr.lastSyncAt ? ' · última sync: ' + C.esc(new Date(tr.lastSyncAt).toLocaleString(I.locale())) : ''}</div>`;
     return html;
+  }
+  function openInvestmentMonthModal() {
+    const invMonth = ui.invMonth || C.todayISO().slice(0, 7);
+    const perf = C.investmentMonthPerformance(state, invMonth);
+    const signMoney = (v) => `${v > 0 ? '+' : ''}${fmtMoney(v)}`;
+    const isCurrent = invMonth === C.todayISO().slice(0, 7);
+    const color = (v) => v >= 0 ? '#16a34a' : '#dc2626';
+    openModal('investmentMonth', `
+      <div class="sheet-head"><h2>Balance del mes · ${C.esc(monthLabel(perf.month))}</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
+      <div class="card" style="padding:14px 16px">
+        <div class="hint">${I.tr('Ganancia / pérdida del mes')}</div>
+        <div style="font-size:28px;font-weight:800;letter-spacing:-.02em;margin:2px 0 12px;color:${color(perf.result)}">${signMoney(perf.result)}</div>
+        <div class="kv"><span>Total invertido</span><b>${fmtMoney(perf.invested)}</b></div>
+        <div class="kv"><span>Total vendido</span><b>${fmtMoney(perf.sold)}</b></div>
+        ${perf.realized != null ? `<div class="kv"><span>Ganancia / pérdida realizada</span><b style="color:${color(perf.realized)}">${signMoney(perf.realized)}</b></div>` : ''}
+        <div class="kv"><span>Dividendos e intereses</span><b>${signMoney(perf.interest)}</b></div>
+        ${perf.unrealized != null ? `<div class="kv"><span>Variación de cartera</span><b style="color:${color(perf.unrealized)}">${signMoney(perf.unrealized)}</b></div>` : ''}
+        ${isCurrent && perf.perf1m ? `<div class="kv"><span>Últimos 30 días (Trade Republic)</span><b style="color:${color(perf.perf1m.absolute)}">${signMoney(perf.perf1m.absolute)}</b></div>` : ''}
+        <div class="divider" style="margin:10px 0"></div>
+        <div class="kv"><span><b>Ganancia / pérdida del mes</b></span><b style="color:${color(perf.result)}">${signMoney(perf.result)}</b></div>
+        ${perf.pendingSellCount
+          ? `<div class="kv" style="margin-top:6px"><span>Pendiente de venta <span class="hint" style="display:inline">· ${perf.pendingSellCount} ${I.tr(perf.pendingSellCount === 1 ? 'orden' : 'órdenes')}</span></span><b>${fmtMoney(perf.pendingSellValue)}</b></div>
+             <div class="hint" style="margin-top:2px">No cuenta en el resultado hasta que se ejecute.</div>`
+          : `<div class="kv" style="margin-top:6px"><span>Pendiente de venta</span><span class="hint" style="display:inline">Ninguna</span></div>`}
+        ${!perf.chartAvailable ? `<div class="hint" style="margin-top:8px">Sin histórico de cartera; se muestra solo lo realizado.</div>` : ''}
+      </div>
+      <button class="btn btn-block" style="margin-top:12px" onclick="App.closeModal()">Cerrar</button>`);
   }
   function shiftInvMonth(d) {
     ui.invMonth = shiftMonth(ui.invMonth || C.todayISO().slice(0, 7), d);
@@ -2814,7 +2837,7 @@
     dailyAddExpense, openCashExpense,
     openMortgageCalc, calcMortgage, openSavingsCalc, calcSavings, setLanguage,
     openTrConfigModal, saveTrConfig, syncTradeRepublic, disconnectTr, openLog, copyLog, clearLog,
-    shiftInvMonth, setInvFilter
+    shiftInvMonth, setInvFilter, openInvestmentMonthModal
   };
   window.App = App;
   // alias para los botones con onclick="App.closeModal()"

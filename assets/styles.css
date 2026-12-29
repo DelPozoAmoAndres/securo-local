@@ -371,3 +371,12 @@ textarea.input { resize: vertical; min-height: 90px; font-family: ui-monospace, 
 .pos-weight { margin-top: 12px; }
 .pos-weight-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
 .pos-weight-head b { font-weight: 700; color: var(--text); }
+
+.inv-month-card { cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; -webkit-tap-highlight-color: transparent; }
+.inv-month-card:active { transform: scale(.985); }
+.inv-month-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.inv-month-more { display: inline-flex; align-items: center; gap: 1px; font-size: 12px; font-weight: 700; color: var(--primary-dark); white-space: nowrap; }
+.inv-month-more svg { width: 14px; height: 14px; }
+.inv-month-main { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.inv-month-main span { font-size: 14px; font-weight: 700; color: var(--text); }
+.inv-month-main b { font-size: 22px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
