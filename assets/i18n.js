@@ -385,6 +385,9 @@
     'Inversión neta aportada este mes': 'Net invested this month', 'Inversión neta retirada este mes': 'Net withdrawn from investments this month',
     'Movimientos de inversión': 'Investment transactions', 'Sin movimientos de inversión todavía.': 'No investment transactions yet.',
     'Sin posiciones sincronizadas todavía.': 'No positions synced yet.',
+    'Total invertido': 'Total invested', 'Total vendido': 'Total sold', 'Diferencia': 'Difference',
+    'aportado neto': 'net contributed', 'retirado neto': 'net withdrawn',
+    'Diferencia = invertido − vendido. Positivo: dinero aportado a inversiones este mes; negativo: dinero retirado.': 'Difference = invested − sold. Positive: money contributed to investments this month; negative: money withdrawn.',
     // Países
     'España': 'Spain', 'Portugal': 'Portugal', 'Francia': 'France', 'Alemania': 'Germany', 'Italia': 'Italy',
     'Países Bajos': 'Netherlands', 'Bélgica': 'Belgium', 'Irlanda': 'Ireland', 'Austria': 'Austria',

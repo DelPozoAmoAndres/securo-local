@@ -1111,14 +1111,13 @@
     }
     const mInv = C.investmentMonthSummary(state, C.todayISO().slice(0, 7));
     const netInv = mInv.netInvested;
-    const flowLabel = netInv >= 0 ? 'Aportado neto este mes' : 'Retirado neto este mes';
     html += `<div class="card" style="margin-top:12px;padding:13px 16px">
-      <div class="hint">Flujo neto del mes · ${C.esc(monthLabel(mInv.month))}</div>
-      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:5px">
-        <span style="font-size:13.5px;color:var(--muted)">${C.esc(flowLabel)}</span>
-        <b style="font-size:18px;white-space:nowrap">${fmtMoney(Math.abs(netInv))}</b>
-      </div>
-      <div class="hint" style="margin-top:4px">Compras − ventas e intereses del mes. Positivo: dinero que has metido en inversiones; negativo: dinero que has sacado.</div>
+      <div class="hint" style="margin-bottom:8px">Balance del mes · ${C.esc(monthLabel(mInv.month))}</div>
+      <div class="kv"><span>Total invertido</span><b>${fmtMoney(mInv.invested)}</b></div>
+      <div class="kv"><span>Total vendido</span><b>${fmtMoney(mInv.returned)}</b></div>
+      <div class="divider" style="margin:8px 0"></div>
+      <div class="kv"><span><b>Diferencia</b> <span class="hint" style="display:inline">(${netInv >= 0 ? 'aportado neto' : 'retirado neto'})</span></span><b style="font-size:16px">${fmtMoney(Math.abs(netInv))}</b></div>
+      <div class="hint" style="margin-top:6px">Diferencia = invertido − vendido. Positivo: dinero aportado a inversiones este mes; negativo: dinero retirado.</div>
     </div>`;
     if (positions.length) {
       html += `<div class="section-head">
