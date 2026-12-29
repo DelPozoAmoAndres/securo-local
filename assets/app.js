@@ -413,16 +413,19 @@
         <div class="stat-card"><small>Presupuestos</small><b>${fmtMoney(Math.max(0, totalBudget - totalSpentBudget))} libres</b></div>
       </div>`;
     } else if (dinfo) {
-      // El presupuesto diario ya tiene su propia tarjeta debajo: no duplicarlo aquí.
-      html += `<div style="margin-top:14px">${savedStat}</div>`;
+      // En Inicio solo la tarjeta pequeña de dos columnas; la tarjeta larga se queda en Presupuestos.
+      html += `<div class="grid2" style="margin-top:14px">
+        ${savedStat}
+        <button class="stat-card" style="text-align:left;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
+          <small>Presupuesto diario</small><b>${fmtMoney(dinfo.availableToday)}/día</b>
+        </button>
+      </div>`;
     } else {
       html += `<div class="grid2" style="margin-top:14px">
         ${savedStat}
         <div class="stat-card"><small>Presupuestos</small><b>Sin definir</b></div>
       </div>`;
     }
-
-    if (state.dailyBudget) html += `<div style="margin-top:14px">${dailyBudgetCardHtml()}</div>`;
 
     if (budgets.length) {
       html += `<div class="section-head"><h2>Presupuestos del mes</h2><button class="link-btn" onclick="App.go('budgets')">Ver todos</button></div>
