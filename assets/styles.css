@@ -275,10 +275,11 @@ textarea.input { resize: vertical; min-height: 90px; font-family: ui-monospace, 
 }
 .bottom-nav-inner { display: flex; width: 100%; max-width: 620px; }
 .nav-item {
-  flex: 1; border: 0; background: none; padding: 9px 2px 8px; display: flex; flex-direction: column;
-  align-items: center; gap: 3px; font-size: 10.5px; color: var(--muted); font-weight: 600;
+  flex: 1; min-width: 0; border: 0; background: none; padding: 9px 0 8px; display: flex; flex-direction: column;
+  align-items: center; gap: 3px; font-size: 9.5px; color: var(--muted); font-weight: 600; letter-spacing: -.02em;
 }
-.nav-item svg { width: 22px; height: 22px; }
+.nav-item span { white-space: nowrap; }
+.nav-item svg { width: 21px; height: 21px; }
 .nav-item.active { color: var(--primary-dark); }
 .nav-item.active svg { stroke-width: 2.4; }
 

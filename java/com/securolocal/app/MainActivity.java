@@ -16,6 +16,7 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.PixelCopy;
 import android.widget.Toast;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -25,6 +26,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -312,7 +314,8 @@ public class MainActivity extends Activity {
                         throw new SecurityException("Solo HTTPS");
                     }
                     boolean allowed = "api.enablebanking.com".equalsIgnoreCase(host)
-                            || "api.ipify.org".equalsIgnoreCase(host);
+                            || "api.ipify.org".equalsIgnoreCase(host)
+                            || "api.traderepublic.com".equalsIgnoreCase(host);
                     if (!allowed) {
                         throw new SecurityException("Host no permitido: " + host);
                     }
@@ -349,6 +352,16 @@ public class MainActivity extends Activity {
                     res.put("ok", status >= 200 && status < 300);
                     res.put("status", status);
                     res.put("body", body == null ? "" : body);
+                    try {
+                        JSONArray cookies = new JSONArray();
+                        for (Map.Entry<String, java.util.List<String>> entry : conn.getHeaderFields().entrySet()) {
+                            if (entry.getKey() != null && "Set-Cookie".equalsIgnoreCase(entry.getKey()) && entry.getValue() != null) {
+                                for (String v : entry.getValue()) cookies.put(v);
+                            }
+                        }
+                        res.put("setCookies", cookies);
+                    } catch (Exception ignored) {
+                    }
                     jsResult(callbackId, res.toString());
                 } catch (Exception e) {
                     try {
@@ -452,6 +465,22 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) {
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void setCookiesForUrl(final String url, final String cookieHeader) {
+            try {
+                CookieManager cm = CookieManager.getInstance();
+                cm.setAcceptCookie(true);
+                if (cookieHeader != null && !cookieHeader.isEmpty()) {
+                    for (String part : cookieHeader.split(";")) {
+                        String c = part.trim();
+                        if (!c.isEmpty()) cm.setCookie(url, c);
+                    }
+                }
+                cm.flush();
+            } catch (Exception ignored) {
+            }
         }
 
         @JavascriptInterface

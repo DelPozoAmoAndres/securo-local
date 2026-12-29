@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/DelPozoAmoAndres/securo-local/releases"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white"></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-1.4.9-0f9d7a?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.0-0f9d7a?style=for-the-badge">
   <img alt="Local-first" src="https://img.shields.io/badge/local--first-no%20server-0b3d2e?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=for-the-badge">
 </p>
@@ -60,6 +60,12 @@
 - Honours each bank's maximum consent validity (e.g. 90 days for Trade Republic).
 - Extracts the **Bizum sender** from the counterparty data or the concept text.
 - Automatic detection of internal transfers and expandable **linked transfer groups**.
+
+### 📈 Trade Republic & investments (1.5, beta)
+- **Direct, unofficial Trade Republic connector** (read-only): phone + PIN + confirmation in the Trade Republic app, ~24 h session, credentials and cookies encrypted on-device.
+- Reads the cash account and transactions with their real titles/subtitles (with sensible fallbacks when a description is missing).
+- **Investments tab**: portfolio positions with ISIN, type, quantity, average buy-in, current price, market value, invested amount and unrealized gain/loss.
+- Use your own Trade Republic account at your own risk; Trade Republic has no official API and may change it at any time. Authenticator-code accounts are not supported. If you already had Trade Republic via Enable Banking, disconnect it to avoid duplicates.
 
 ### 🌾 Buckwheat-style daily budget
 - Set a total budget for a period (a month, a trip, a few days).
