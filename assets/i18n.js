@@ -372,6 +372,7 @@
 
   // Reglas para textos dinámicos (con números, nombres, importes…)
   const rules = [
+    [/^(\d+) cuentas?$/, '$1 account(s)'],
     [/^(\d+) cuentas? · (.+)$/, '$1 account(s) · $2'],
     [/^(\d+) conexión(?:es)? · (.+)$/, '$1 connection(s) · $2'],
     [/^(\d+) cuenta(?:s)? vinculada(?:s)? · (.+)$/, '$1 linked account(s) · $2'],

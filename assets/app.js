@@ -350,7 +350,7 @@
     $('#topbar-title').textContent = titles[screen] || 'Securo Local';
     const total = C.totalBalance(state);
     let subtitle = 'Datos cifrados en este dispositivo';
-    if (screen === 'home') subtitle = `${C.activeAccounts(state).length} cuenta${C.activeAccounts(state).length === 1 ? '' : 's'} · ${fmtMoney(total)}`;
+    if (screen === 'home') subtitle = `${C.activeAccounts(state).length} cuenta${C.activeAccounts(state).length === 1 ? '' : 's'}`;
     $('#topbar-sub').textContent = subtitle;
     $('#topbar-actions').innerHTML = `
       <button class="icon-btn" aria-label="Bloquear" onclick="App.lock()">${icon('lock')}</button>`;
