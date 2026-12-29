@@ -57,14 +57,29 @@
 
   // ---------- formato ----------
   function currency() { return (state && state.settings.currency) || 'EUR'; }
+  // Posición y símbolo propios de cada moneda (independiente del idioma de la interfaz).
+  const CURRENCY_META = {
+    EUR: { symbol: '€', position: 'suffix' },
+    USD: { symbol: '$', position: 'prefix' },
+    GBP: { symbol: '£', position: 'prefix' },
+    BRL: { symbol: 'R$', position: 'prefix', space: true },
+    CHF: { symbol: 'CHF', position: 'prefix', space: true },
+    MXN: { symbol: '$', position: 'prefix' },
+    ARS: { symbol: '$', position: 'prefix' },
+    COP: { symbol: '$', position: 'prefix' },
+    CLP: { symbol: '$', position: 'prefix' },
+    PEN: { symbol: 'S/', position: 'prefix', space: true }
+  };
   function fmtMoney(n, cur) {
     const val = Number(n) || 0;
     const code = C.safeCurrency(cur, currency());
+    const meta = CURRENCY_META[code] || { symbol: code, position: 'suffix' };
     try {
-      // Posición, símbolo y separadores según la moneda y el locale (Intl/CLDR).
-      return new Intl.NumberFormat(I.locale(), {
-        style: 'currency', currency: code, minimumFractionDigits: 2, maximumFractionDigits: 2
-      }).format(val);
+      const num = new Intl.NumberFormat(I.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(val));
+      const body = meta.position === 'suffix'
+        ? `${num} ${meta.symbol}`
+        : (meta.space ? `${meta.symbol} ${num}` : `${meta.symbol}${num}`);
+      return (val < 0 ? '-' : '') + body;
     } catch (e) {
       return `${val.toFixed(2)} ${code}`;
     }
