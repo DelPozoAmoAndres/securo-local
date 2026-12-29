@@ -628,6 +628,21 @@
       return true;
     }).sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   }
+  function renderGroupedTxHtml(list) {
+    if (!list.length) return '';
+    let html = '';
+    let currentDate = null;
+    list.forEach(tx => {
+      if (tx.date !== currentDate) {
+        if (currentDate) html += `</div></div>`;
+        currentDate = tx.date;
+        html += `<div class="day-head"><span>${C.esc(fmtDateLong(tx.date))}</span><span>${C.esc(fmtDate(tx.date))}</span></div><div class="card" style="padding:6px 14px"><div class="list">`;
+      }
+      html += txRowHtml(tx);
+    });
+    if (currentDate) html += `</div></div>`;
+    return html;
+  }
   function renderTxListHtml() {
     const list = filteredTx();
     if (!list.length) return `<div class="card empty" style="margin-top:12px"><span class="big">🔎</span>No hay movimientos con estos filtros.</div>`;
@@ -1146,7 +1161,7 @@
     if (!invTxs.length) {
       html += `<div class="card empty">Sin movimientos de inversión todavía.</div>`;
     } else {
-      html += `<div class="card"><div class="list">${invTxs.map(txRowHtml).join('')}</div></div>`;
+      html += renderGroupedTxHtml(invTxs);
     }
     html += `<div class="hint" style="text-align:center;margin-top:12px">Datos de Trade Republic${tr.lastSyncAt ? ' · última sync: ' + C.esc(new Date(tr.lastSyncAt).toLocaleString(I.locale())) : ''}</div>`;
     return html;
