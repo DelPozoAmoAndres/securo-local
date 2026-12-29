@@ -1119,7 +1119,6 @@
       <div class="kv"><span>Total vendido</span><b>${fmtMoney(mInv.returned)}</b></div>
       <div class="divider" style="margin:8px 0"></div>
       <div class="kv"><span><b>Diferencia</b> <span class="hint" style="display:inline">(${netInv >= 0 ? 'aportado neto' : 'retirado neto'})</span></span><b style="font-size:16px">${fmtMoney(Math.abs(netInv))}</b></div>
-      <div class="hint" style="margin-top:6px">Diferencia = invertido − vendido. Positivo: dinero aportado a inversiones este mes; negativo: dinero retirado.</div>
     </div>`;
     if (positions.length) {
       html += `<div class="section-head">
