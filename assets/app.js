@@ -404,16 +404,21 @@
     }
 
     const dinfo = C.dailyBudgetInfo(state);
-    const budgetStat = budgets.length
-      ? { label: 'Presupuestos', value: `${fmtMoney(Math.max(0, totalBudget - totalSpentBudget))} libres` }
-      : dinfo
-        ? { label: 'Presupuesto diario', value: `${fmtMoney(dinfo.availableToday)}/día` }
-        : { label: 'Presupuestos', value: 'Sin definir' };
-    html += `
-      <div class="grid2" style="margin-top:14px">
-        <div class="stat-card"><small>Ahorro del mes</small><b class="${sum.net >= 0 ? 'income-text' : 'expense-text'}">${sum.net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(sum.net))}</b></div>
-        <div class="stat-card"><small>${budgetStat.label}</small><b>${budgetStat.value}</b></div>
+    const savedStat = `<div class="stat-card"><small>Ahorro del mes</small><b class="${sum.net >= 0 ? 'income-text' : 'expense-text'}">${sum.net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(sum.net))}</b></div>`;
+    if (budgets.length) {
+      html += `<div class="grid2" style="margin-top:14px">
+        ${savedStat}
+        <div class="stat-card"><small>Presupuestos</small><b>${fmtMoney(Math.max(0, totalBudget - totalSpentBudget))} libres</b></div>
       </div>`;
+    } else if (dinfo) {
+      // El presupuesto diario ya tiene su propia tarjeta debajo: no duplicarlo aquí.
+      html += `<div style="margin-top:14px">${savedStat}</div>`;
+    } else {
+      html += `<div class="grid2" style="margin-top:14px">
+        ${savedStat}
+        <div class="stat-card"><small>Presupuestos</small><b>Sin definir</b></div>
+      </div>`;
+    }
 
     if (state.dailyBudget) html += `<div style="margin-top:14px">${dailyBudgetCardHtml()}</div>`;
 
