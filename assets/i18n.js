@@ -434,6 +434,8 @@
     [/^Pendiente de primera sincronización$/, 'Pending first sync'],
     [/\/mes\b/g, '/month'],
     [/\/día\b/g, '/day'],
+    [/^(.+) libres$/, '$1 left'],
+    [/ libres\b/g, ' left'],
     [/próximo /g, 'next '],
     [/Tope diario = restante ÷ días que quedan/g, 'Daily cap = remaining ÷ days left'],
     [/Última sync: /g, 'Last sync: '],

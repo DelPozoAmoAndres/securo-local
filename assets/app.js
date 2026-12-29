@@ -403,10 +403,16 @@
       if (expired) html += `<div class="hint-box warn" style="margin-top:10px">Alguna conexión bancaria ha caducado. Entra en Ajustes → Banco para reconectarla.</div>`;
     }
 
+    const dinfo = C.dailyBudgetInfo(state);
+    const budgetStat = budgets.length
+      ? { label: 'Presupuestos', value: `${fmtMoney(Math.max(0, totalBudget - totalSpentBudget))} libres` }
+      : dinfo
+        ? { label: 'Presupuesto diario', value: `${fmtMoney(dinfo.availableToday)}/día` }
+        : { label: 'Presupuestos', value: 'Sin definir' };
     html += `
       <div class="grid2" style="margin-top:14px">
         <div class="stat-card"><small>Ahorro del mes</small><b class="${sum.net >= 0 ? 'income-text' : 'expense-text'}">${sum.net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(sum.net))}</b></div>
-        <div class="stat-card"><small>Presupuestos</small><b>${budgets.length ? fmtMoney(Math.max(0, totalBudget - totalSpentBudget)) + ' libres' : 'Sin definir'}</b></div>
+        <div class="stat-card"><small>${budgetStat.label}</small><b>${budgetStat.value}</b></div>
       </div>`;
 
     if (state.dailyBudget) html += `<div style="margin-top:14px">${dailyBudgetCardHtml()}</div>`;
