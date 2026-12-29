@@ -429,7 +429,8 @@
     return changed;
   }
   function autoCategorize(state, description, payee) {
-    if (!normText(`${description || ''} ${payee || ''}`).trim()) return null;
+    const hay = normText(`${description || ''} ${payee || ''}`);
+    if (!hay.trim()) return null;
     for (const r of state.rules || []) {
       if (!ruleMatches(r, description || '', payee || '')) continue;
       const cat = state.categories.find(c => c.id === r.categoryId);

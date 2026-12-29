@@ -374,6 +374,7 @@
     'Guarda los últimos avisos y errores (por ejemplo de Trade Republic) para poder revisarlos o copiarlos.': 'Stores recent notices and errors (for example from Trade Republic) so you can review or copy them.',
     'Ejecutar reglas': 'Run rules', 'Ningún movimiento actualizado': 'No transactions updated',
     'No hay reglas para ejecutar': 'No rules to run',
+    'Precio actual': 'Current price', 'Ganancia': 'Gain', 'Pérdida': 'Loss',
     // Países
     'España': 'Spain', 'Portugal': 'Portugal', 'Francia': 'France', 'Alemania': 'Germany', 'Italia': 'Italy',
     'Países Bajos': 'Netherlands', 'Bélgica': 'Belgium', 'Irlanda': 'Ireland', 'Austria': 'Austria',

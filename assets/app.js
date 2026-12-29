@@ -1075,7 +1075,7 @@
       </div>`;
     }
     const positions = inv.positions.slice().sort((a, b) => (Number(b.marketValue) || 0) - (Number(a.marketValue) || 0));
-    const maxVal = Math.max(1, ...positions.map(p => Math.max(0, Number(p.marketValue) || 0)));
+    const totalValue = Math.max(1, inv.value || 1);
     let html = `<div class="balance-card" style="background:linear-gradient(145deg,#1e1b4b 0%,#3730a3 60%,#4f46e5 100%);box-shadow:0 12px 28px rgba(49,46,129,.28)">
       <div class="balance-label">Valor de la cartera</div>
       <div class="balance-amount">${fmtMoney(inv.value)}</div>
@@ -1084,26 +1084,39 @@
         <div class="balance-chip"><small>Ganancia / pérdida</small><b>${inv.pnl >= 0 ? '+' : ''}${fmtMoney(inv.pnl)} (${inv.pnlPct >= 0 ? '+' : ''}${String(inv.pnlPct).replace('.', ',')} %)</b></div>
       </div>
     </div>`;
-    html += `<div class="section-head"><h2>Posiciones</h2><button class="link-btn" onclick="App.syncTradeRepublic()">${icon('refresh')} Sincronizar</button></div>`;
-    for (const p of positions) {
+    html += `<div class="section-head">
+      <h2>Posiciones <span class="hint" style="font-weight:500">· ${positions.length}</span></h2>
+      <button class="link-btn" onclick="App.syncTradeRepublic()">${icon('refresh')} Sincronizar</button>
+    </div>`;
+    html += `<div class="card" style="padding:0 16px">`;
+    positions.forEach((p, idx) => {
       const pnl = C.round2((Number(p.marketValue) || 0) - (Number(p.invested) || 0));
       const pnlPct = (Number(p.invested) || 0) > 0 ? C.round2((pnl / Number(p.invested)) * 100) : 0;
-      html += `<div class="card" style="padding:14px">
+      const weight = Math.max(3, Math.min(100, ((Number(p.marketValue) || 0) / totalValue) * 100));
+      const border = idx < positions.length - 1 ? 'border-bottom:1px solid var(--border);' : '';
+      html += `<div style="padding:15px 0;${border}">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
-          <div style="min-width:0"><b style="font-size:15px">${C.esc(p.name || p.isin)}</b>
-            <div class="hint">${C.esc(p.isin || '')} · ${C.esc(String(p.type || '').toUpperCase())}</div></div>
-          <span class="badge ${pnl >= 0 ? 'green' : 'red'}">${pnl >= 0 ? '+' : ''}${String(pnlPct).replace('.', ',')} %</span>
+          <div style="min-width:0">
+            <b style="font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${C.esc(p.name || p.isin)}</b>
+            <div class="hint" style="margin-top:2px">${C.esc(p.isin || '')} · ${C.esc(String(p.type || '').toUpperCase())}</div>
+          </div>
+          <div style="text-align:right;flex-shrink:0">
+            <b style="font-size:15px;white-space:nowrap">${fmtMoney(p.marketValue)}</b>
+            <div style="margin-top:3px"><span class="badge ${pnl >= 0 ? 'green' : 'red'}">${pnl >= 0 ? '+' : ''}${String(pnlPct).replace('.', ',')} %</span></div>
+          </div>
         </div>
-        <div class="grid2" style="margin-top:10px">
-          <div class="stat-card" style="box-shadow:none;padding:10px"><small>Valor actual</small><b>${fmtMoney(p.marketValue)}</b></div>
-          <div class="stat-card" style="box-shadow:none;padding:10px"><small>Invertido</small><b>${fmtMoney(p.invested)}</b></div>
-          <div class="stat-card" style="box-shadow:none;padding:10px"><small>Cantidad</small><b>${C.esc(String(p.quantity))}</b></div>
-          <div class="stat-card" style="box-shadow:none;padding:10px"><small>Precio medio</small><b>${fmtMoney(p.averageBuyIn)}</b></div>
+        <div class="hint" style="display:flex;justify-content:space-between;gap:8px;margin-top:10px">
+          <span>${I.tr('Cantidad')} ${C.esc(String(p.quantity))}</span>
+          <span>${I.tr('Precio medio')} ${fmtMoney(p.averageBuyIn)}</span>
         </div>
-        <div class="hint" style="margin-top:8px">Precio actual: ${fmtMoney(p.price)} · ${pnl >= 0 ? 'Ganas' : 'Pierdes'} ${fmtMoney(Math.abs(pnl))}</div>
-        <div class="bar" style="margin-top:8px"><span style="width:${Math.max(4, (Math.max(0, Number(p.marketValue) || 0) / maxVal) * 100)}%;background:#4f46e5"></span></div>
+        <div class="hint" style="display:flex;justify-content:space-between;gap:8px;margin-top:3px">
+          <span>${I.tr('Precio actual')} ${fmtMoney(p.price)}</span>
+          <span class="${pnl >= 0 ? 'income-text' : 'expense-text'}" style="font-weight:600">${pnl >= 0 ? '+' : ''}${fmtMoney(pnl)}</span>
+        </div>
+        <div class="bar" style="height:5px;margin-top:9px"><span style="width:${weight}%;background:#4f46e5"></span></div>
       </div>`;
-    }
+    });
+    html += `</div>`;
     html += `<div class="hint" style="text-align:center;margin-top:12px">Datos de Trade Republic${tr.lastSyncAt ? ' · última sync: ' + C.esc(new Date(tr.lastSyncAt).toLocaleString(I.locale())) : ''}</div>`;
     return html;
   }
