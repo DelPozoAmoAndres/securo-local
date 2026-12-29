@@ -368,6 +368,10 @@
     'Transferencia enviada': 'Outgoing transfer', 'Operación ejecutada': 'Trade executed',
     'Plan de ahorro ejecutado': 'Savings plan executed', 'Dividendos': 'Dividends', 'Dividendo': 'Dividend',
     'Intereses': 'Interest', 'Optimización fiscal': 'Tax optimisation',
+    'Registro de actividad': 'Activity log', 'Ver registro': 'View log', 'Copiar': 'Copy', 'Vaciar': 'Clear',
+    'Registro vaciado': 'Log cleared', 'Copiado': 'Copied', 'No hay registros todavía.': 'No log entries yet.',
+    'Error de Trade Republic': 'Trade Republic error', 'No hay registros': 'No log entries', 'No se pudo copiar': 'Could not copy',
+    'Guarda los últimos avisos y errores (por ejemplo de Trade Republic) para poder revisarlos o copiarlos.': 'Stores recent notices and errors (for example from Trade Republic) so you can review or copy them.',
     // Países
     'España': 'Spain', 'Portugal': 'Portugal', 'Francia': 'France', 'Alemania': 'Germany', 'Italia': 'Italy',
     'Países Bajos': 'Netherlands', 'Bélgica': 'Belgium', 'Irlanda': 'Ireland', 'Austria': 'Austria',

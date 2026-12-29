@@ -2,7 +2,10 @@ package com.securolocal.app;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -45,7 +48,9 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.Iterator;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -63,6 +68,8 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final ExecutorService wsExecutor = Executors.newCachedThreadPool();
+    private final Map<String, NativeWebSocket> wsSockets = new ConcurrentHashMap<>();
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingBankCallback = null;
     private boolean pendingCashExpense = false;
@@ -161,6 +168,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         stopCallbackServer();
+        for (NativeWebSocket ws : wsSockets.values()) { try { ws.close(); } catch (Exception ignored) {} }
+        wsSockets.clear();
+        wsExecutor.shutdownNow();
         if (Build.VERSION.SDK_INT >= 34) {
             ScreenCaptureHelper.unregister(this, screenCaptureCallback);
         }
@@ -293,6 +303,21 @@ public class MainActivity extends Activity {
                 filePathCallback = null;
                 return false;
             }
+        }
+    }
+
+    private void jsWsEvent(String id, JSONObject ev) {
+        String js = "window.__wsEvent && window.__wsEvent(" + JSONObject.quote(id) + "," + JSONObject.quote(ev.toString()) + ");";
+        runOnUiThread(() -> webView.evaluateJavascript(js, null));
+    }
+
+    private void wsError(String id, String message) {
+        try {
+            JSONObject ev = new JSONObject();
+            ev.put("type", "error");
+            ev.put("message", message == null ? "Error WebSocket" : message);
+            jsWsEvent(id, ev);
+        } catch (Exception ignored) {
         }
     }
 
@@ -465,6 +490,110 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) {
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void wsConnect(final String id, final String url, final String headersJson) {
+            if (url == null || !url.startsWith("wss://api.traderepublic.com")) {
+                wsError(id, "Host WebSocket no permitido");
+                return;
+            }
+            wsExecutor.execute(() -> {
+                try {
+                    final Map<String, String> headers = new HashMap<>();
+                    if (headersJson != null && !headersJson.isEmpty()) {
+                        JSONObject obj = new JSONObject(headersJson);
+                        java.util.Iterator<String> it = obj.keys();
+                        while (it.hasNext()) {
+                            String k = it.next();
+                            headers.put(k, obj.getString(k));
+                        }
+                    }
+                    NativeWebSocket sock = NativeWebSocket.connect(url, headers, new NativeWebSocket.Listener() {
+                        @Override
+                        public void onOpen() {
+                            try {
+                                JSONObject ev = new JSONObject();
+                                ev.put("type", "open");
+                                jsWsEvent(id, ev);
+                            } catch (Exception ignored) {
+                            }
+                        }
+
+                        @Override
+                        public void onMessage(String message) {
+                            try {
+                                JSONObject ev = new JSONObject();
+                                ev.put("type", "message");
+                                ev.put("data", message);
+                                jsWsEvent(id, ev);
+                            } catch (Exception ignored) {
+                            }
+                        }
+
+                        @Override
+                        public void onError(String error) {
+                            wsError(id, error);
+                        }
+
+                        @Override
+                        public void onClose(int code, String reason) {
+                            wsSockets.remove(id);
+                            try {
+                                JSONObject ev = new JSONObject();
+                                ev.put("type", "close");
+                                ev.put("code", code);
+                                ev.put("reason", reason == null ? "" : reason);
+                                jsWsEvent(id, ev);
+                            } catch (Exception ignored) {
+                            }
+                        }
+                    });
+                    wsSockets.put(id, sock);
+                    sock.start();
+                } catch (Exception e) {
+                    wsSockets.remove(id);
+                    wsError(id, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                    try {
+                        JSONObject ev = new JSONObject();
+                        ev.put("type", "close");
+                        ev.put("code", 1006);
+                        ev.put("reason", "connect failed");
+                        jsWsEvent(id, ev);
+                    } catch (Exception ignored) {
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void wsSend(final String id, final String text) {
+            wsExecutor.execute(() -> {
+                NativeWebSocket sock = wsSockets.get(id);
+                if (sock == null) { wsError(id, "WebSocket no conectado"); return; }
+                try {
+                    sock.sendText(text == null ? "" : text);
+                } catch (Exception e) {
+                    wsError(id, e.getMessage() == null ? "Error enviando WebSocket" : e.getMessage());
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void wsClose(final String id) {
+            wsExecutor.execute(() -> {
+                NativeWebSocket sock = wsSockets.remove(id);
+                if (sock != null) { try { sock.close(); } catch (Exception ignored) {} }
+            });
+        }
+
+        @JavascriptInterface
+        public void copyText(final String text) {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Securo Local", text == null ? "" : text));
+            } catch (Exception ignored) {
+            }
         }
 
         @JavascriptInterface

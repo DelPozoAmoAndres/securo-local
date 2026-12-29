@@ -256,6 +256,7 @@
     if (!Array.isArray(out.bank.connections)) out.bank.connections = [];
     if (!out.categories.length) out.categories = defaultCategories();
     out.meta = out.meta || {};
+    if (!Array.isArray(out.meta.logs)) out.meta.logs = [];
     // Repara monedas ausentes o marcadores ISO como "XXX" que algunos bancos devuelven.
     out.settings.currency = safeCurrency(out.settings.currency, 'EUR');
     out.settings.language = out.settings.language === 'en' ? 'en' : 'es';
@@ -659,7 +660,10 @@
     }, opts.headers || {});
     const cookieStr = Object.entries(tr.cookies || {}).map(([k, v]) => `${k}=${v}`).join('; ');
     if (cookieStr) headers.Cookie = cookieStr;
+    const safePath = path.replace(/processes\/[^/]+/, 'processes/{id}');
+    logLine('info', `TR ${method} ${safePath}`);
     const res = await httpJson(method, TR_HOST + path, headers, opts.body || null);
+    if (!res.ok) logLine('warn', `TR ${method} ${safePath} -> HTTP ${res.status}: ${String(res.text || '').slice(0, 300)}`);
     if (Array.isArray(res.setCookies)) {
       for (const sc of res.setCookies) {
         const pair = String(sc || '').split(';')[0];
@@ -673,6 +677,7 @@
           }
         }
       }
+      if (res.setCookies.length) logLine('info', 'TR cookies actualizadas: ' + Object.keys(tr.cookies).join(', '));
     }
     return res;
   }
@@ -694,7 +699,8 @@
     };
     const res = await trRequest(state, 'POST', '/api/v2/auth/web/login', { headers, body: { phoneNumber: tr.phone, pin: tr.pin } });
     if (res.status === 401 || res.status === 403 || (res.status >= 400 && res.status < 500 && res.status !== 429)) throw new Error(trLoginError(res));
-    if (!res.ok) throw new Error(trLoginError(res));
+    if (!res.ok) { const msg = trLoginError(res); logLine('error', msg); throw new Error(msg); }
+    logLine('info', 'TR login iniciado; esperando confirmación en la app');
     const processId = res.body && res.body.processId;
     if (!processId || !/^[A-Za-z0-9-]{1,64}$/.test(String(processId))) throw new Error('Trade Republic no inició la confirmación de acceso');
     const deadline = Date.now() + ((opts && opts.waitSeconds) || 55) * 1000;
@@ -705,7 +711,7 @@
       const body = process.body || {};
       if (body.requiredAction === 'AUTHENTICATOR_VERIFICATION') throw new Error('Esta cuenta usa código de autenticador; solo se admite confirmación en la app de Trade Republic');
       const status = body.status;
-      if (status === 'CONFIRMED' || status === 'COMPLETED') return;
+      if (status === 'CONFIRMED' || status === 'COMPLETED') { logLine('info', 'TR login confirmado'); return; }
       if (status !== 'PENDING') throw new Error('El inicio de sesión no se confirmó en la app de Trade Republic');
       if (Date.now() >= deadline) throw new Error('Confirma el inicio de sesión en la app de Trade Republic y vuelve a pulsar Sincronizar');
       await sleepMs(2000);
@@ -728,9 +734,13 @@
     if (typeof AndroidBridge !== 'undefined' && AndroidBridge.setCookiesForUrl) {
       try { AndroidBridge.setCookiesForUrl(TR_HOST, cookieStr); } catch (e) { /* continuar */ }
     }
+    logLine('info', 'TR WebSocket conectando…');
     return new Promise((resolve, reject) => {
       let ws;
-      try { ws = new WebSocket(TR_WS_URL); } catch (e) { reject(new Error('No se pudo abrir WebSocket con Trade Republic')); return; }
+      try {
+        const headers = { 'Cookie': cookieStr, 'User-Agent': TR_USER_AGENT };
+        ws = createSocket(TR_WS_URL, headers);
+      } catch (e) { logLine('error', 'TR WebSocket: ' + e.message); reject(new Error('No se pudo abrir WebSocket con Trade Republic')); return; }
       let connected = false;
       const timer = setTimeout(() => { if (!connected) { try { ws.close(); } catch (e) {} reject(new Error('Tiempo de espera conectando con Trade Republic')); } }, 15000);
       ws.__handlers = new Map();
@@ -740,8 +750,13 @@
         const msg = String(ev.data);
         if (!connected) {
           clearTimeout(timer);
-          if (msg === 'connected') { connected = true; resolve(ws); }
-          else { try { ws.close(); } catch (e) {} reject(new Error('Trade Republic rechazó la conexión WebSocket')); }
+          if (msg === 'connected') { connected = true; logLine('info', 'TR WebSocket conectado'); resolve(ws); }
+          else {
+            const detail = msg ? ': ' + String(msg).slice(0, 120) : '';
+            logLine('error', 'TR WebSocket rechazado' + detail);
+            try { ws.close(); } catch (e) {}
+            reject(new Error('Trade Republic rechazó la conexión WebSocket' + detail));
+          }
           return;
         }
         const first = msg.indexOf(' ');
@@ -750,8 +765,14 @@
         const handler = ws.__handlers.get(id);
         if (handler) handler(msg.slice(first + 1));
       };
-      ws.onerror = () => { if (!connected) { clearTimeout(timer); reject(new Error('No se pudo conectar con Trade Republic')); } };
-      ws.onclose = () => { if (!connected) { clearTimeout(timer); reject(new Error('Trade Republic cerró la conexión')); } };
+      ws.onerror = (e) => {
+        const detail = (e && e.message) || ws.__lastError || '';
+        logLine('error', 'TR WebSocket error: ' + detail);
+        if (!connected) { clearTimeout(timer); reject(new Error('No se pudo conectar con Trade Republic' + (detail ? ': ' + detail : ''))); }
+      };
+      ws.onclose = (e) => {
+        if (!connected) { clearTimeout(timer); reject(new Error('Trade Republic cerró la conexión' + (e && e.reason ? ': ' + e.reason : ''))); }
+      };
     });
   }
   function trRead(ws, kind, payload, timeoutMs) {
@@ -765,7 +786,7 @@
         try { ws.send('unsub ' + id); } catch (e) {}
         if (err) reject(err); else resolve(data);
       };
-      const timer = setTimeout(() => cleanup(new Error(`Trade Republic no respondió a ${kind} a tiempo`)), timeoutMs || 20000);
+      const timer = setTimeout(() => { logLine('error', `TR timeout leyendo ${kind}`); cleanup(new Error(`Trade Republic no respondió a ${kind} a tiempo`)); }, timeoutMs || 20000);
       ws.__handlers.set(id, (rest) => {
         const sp = rest.indexOf(' ');
         const code = sp >= 0 ? rest.slice(0, sp) : rest;
@@ -1384,6 +1405,49 @@
       else p.resolve(result);
     };
   }
+  let appLogger = null;
+  function setLogger(fn) { appLogger = fn; }
+  function logLine(level, msg) {
+    try { if (appLogger) appLogger(level, String(msg)); } catch (e) { /* no romper */ }
+  }
+  function createSocket(url, headers) {
+    if (typeof AndroidBridge !== 'undefined' && AndroidBridge.wsConnect && typeof window !== 'undefined') {
+      window.__sockets = window.__sockets || {};
+      window.__wsEvent = window.__wsEvent || function (id, json) {
+        const ws = window.__sockets && window.__sockets[id];
+        if (!ws) return;
+        let ev;
+        try { ev = JSON.parse(json); } catch (e) { return; }
+        if (ev.type === 'open') { ws.readyState = 1; if (ws.onopen) ws.onopen({}); }
+        else if (ev.type === 'message') { if (ws.onmessage) ws.onmessage({ data: ev.data }); }
+        else if (ev.type === 'error') { ws.__lastError = ev.message; if (ws.onerror) ws.onerror({ message: ev.message }); }
+        else if (ev.type === 'close') {
+          ws.readyState = 3;
+          delete window.__sockets[id];
+          if (ws.onclose) ws.onclose({ code: ev.code || 1000, reason: ev.reason || '' });
+        }
+      };
+      const id = randomId('ws');
+      const ws = {
+        readyState: 0, onopen: null, onmessage: null, onerror: null, onclose: null, __native: true, __id: id, __lastError: '',
+        send(data) {
+          if (this.readyState !== 1) throw new Error('WebSocket no conectado');
+          AndroidBridge.wsSend(id, String(data));
+        },
+        close() {
+          if (this.readyState === 3) return;
+          this.readyState = 3;
+          try { AndroidBridge.wsClose(id); } catch (e) { /* ignorar */ }
+          if (window.__sockets) delete window.__sockets[id];
+        }
+      };
+      window.__sockets[id] = ws;
+      try { AndroidBridge.wsConnect(id, url, JSON.stringify(headers || {})); }
+      catch (e) { setTimeout(() => { if (ws.onerror) ws.onerror({ message: e.message || 'Error WebSocket' }); }, 0); }
+      return ws;
+    }
+    return new WebSocket(url);
+  }
   function bridgeCall(id, invoke, timeoutMs) {
     return new Promise((resolve, reject) => {
       let done = false;
@@ -1927,6 +1991,7 @@
     normalizeTrPhone, applyTrDelta, trDeviceInfo, mapTrTimelineItem, summarizeInvestments, trSync, trDisconnect, TR_EVENT_LABELS,
     detectDelimiter, parseCSV, parseDateFlexible, importCSVRows, importOFX, exportCSV,
     setTransport, httpJson, getPublicIp, saveFileNative, takeScreenshotNative, openImageNative, bridgeCall,
+    setLogger, logLine, createSocket,
     pemToDer, makeEnableBankingJwt, EBError, ebRequest, ebListAspsps, ebStartAuth,
     ebExchangeCode, ebGetSession, ebGetAccountDetails, ebGetBalances, ebGetTransactions,
     ebTransactionExternalId, ebPickBalance, balanceAmountOf, ebAccountType, ebAccountIdentifier, extractPayeeFromText,

@@ -137,10 +137,53 @@
   }
   function toast(msg, type) {
     const t = $('#toast');
+    logEvent(type === 'error' ? 'error' : 'info', (type === 'error' ? '[error] ' : '') + String(msg));
     t.textContent = typeof I.tr === 'function' ? I.tr(msg) : msg;
     t.className = 'show ' + (type || '');
     clearTimeout(toast._timer);
-    toast._timer = setTimeout(() => { t.className = ''; }, 3200);
+    toast._timer = setTimeout(() => { t.className = ''; }, type === 'error' ? 7000 : 3200);
+  }
+  let logSaveTimer = null;
+  function logEvent(level, msg) {
+    if (!state) return;
+    try {
+      if (!state.meta) state.meta = {};
+      if (!Array.isArray(state.meta.logs)) state.meta.logs = [];
+      state.meta.logs.push({ t: new Date().toISOString(), l: level || 'info', m: String(msg == null ? '' : msg).slice(0, 1200) });
+      if (state.meta.logs.length > 300) state.meta.logs.splice(0, state.meta.logs.length - 300);
+      clearTimeout(logSaveTimer);
+      logSaveTimer = setTimeout(() => { if (state && vaultKey) persist(); }, 800);
+    } catch (e) { /* no romper */ }
+  }
+  function openLog() {
+    const logs = (state.meta && Array.isArray(state.meta.logs)) ? state.meta.logs : [];
+    const text = logs.slice().reverse().map(x => `${x.t} [${x.l}] ${x.m}`).join('\n');
+    openModal('log', `
+      <div class="sheet-head"><h2>Registro de actividad</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
+      <div class="card">
+        ${text ? `<pre class="log-box" id="log-text">${C.esc(text)}</pre>` : `<div class="empty">No hay registros todavía.</div>`}
+        <div class="form-actions" style="margin-top:12px">
+          <button class="btn" onclick="App.copyLog()">${icon('check')} Copiar</button>
+          <button class="btn btn-danger" onclick="App.clearLog()">${icon('trash')} Vaciar</button>
+        </div>
+        <button class="btn btn-block" style="margin-top:8px" onclick="App.closeModal()">Cerrar</button>
+      </div>`);
+  }
+  function copyLog() {
+    const el = $('#log-text');
+    const text = el ? el.textContent : '';
+    if (!text) { toast('No hay registros'); return; }
+    try {
+      if (typeof AndroidBridge !== 'undefined' && AndroidBridge.copyText) AndroidBridge.copyText(text);
+      else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {});
+      toast('Copiado', 'success');
+    } catch (e) { toast('No se pudo copiar', 'error'); }
+  }
+  async function clearLog() {
+    if (state.meta) state.meta.logs = [];
+    await persist();
+    openLog();
+    toast('Registro vaciado');
   }
   function confirmDialog(title, text, okLabel, danger) {
     return new Promise(resolve => {
@@ -1090,7 +1133,7 @@
       await persist();
       closeModal();
       await syncTradeRepublic();
-    } catch (e) { toast(e.message || 'Datos no válidos', 'error'); }
+    } catch (e) { logEvent('error', 'TR config: ' + (e.message || e)); toast(e.message || 'Datos no válidos', 'error'); }
   }
   function showTrSyncModal(text) {
     openModal('trSync', `
@@ -1124,7 +1167,18 @@
       renderApp();
     } catch (e) {
       closeModal();
-      toast('Trade Republic: ' + e.message, 'error');
+      const msg = e && (e.message || String(e)) || 'Error desconocido';
+      logEvent('error', 'Trade Republic: ' + (e && e.stack ? e.stack : msg));
+      logEvent('info', 'TR estado: ' + JSON.stringify({ cookies: Object.keys((state.tradeRepublic && state.tradeRepublic.cookies) || {}), phone: !!(state.tradeRepublic && state.tradeRepublic.phone) }));
+      openModal('trError', `
+        <div class="sheet-head"><h2>Error de Trade Republic</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
+        <div class="card">
+          <div class="hint-box danger" style="word-break:break-word">${C.esc(msg)}</div>
+          <div class="form-actions" style="margin-top:12px">
+            <button class="btn" onclick="App.openLog()">Ver registro</button>
+            <button class="btn btn-primary" onclick="App.closeModal()">Cerrar</button>
+          </div>
+        </div>`);
       renderApp();
     }
   }
@@ -1309,6 +1363,12 @@
         <button class="btn btn-sm" onclick="App.lock()">${icon('lock')} Bloquear ahora</button>
       </div>
       <p class="hint" style="margin-top:10px">${I.tr('Tus datos se guardan cifrados con AES-256-GCM y una clave derivada de tu PIN (PBKDF2-SHA256, 250.000 iteraciones). No permite copias de seguridad de Android y se bloquea sola tras 2 minutos en segundo plano. No hay servidor propio ni cuentas en la nube.')}</p>
+    </div></div>`;
+
+    // Registro de actividad
+    html += `<div class="settings-group"><h3>Registro de actividad</h3><div class="card">
+      <p class="hint" style="margin-bottom:10px">Guarda los últimos avisos y errores (por ejemplo de Trade Republic) para poder revisarlos o copiarlos.</p>
+      <button class="btn btn-block" onclick="App.openLog()">Ver registro</button>
     </div></div>`;
 
     // Acerca de
@@ -2646,7 +2706,7 @@
     openDailyBudgetModal, updateDailyPreview, saveDailyBudget, deleteDailyBudget,
     dailyAddExpense, openCashExpense,
     openMortgageCalc, calcMortgage, openSavingsCalc, calcSavings, setLanguage,
-    openTrConfigModal, saveTrConfig, syncTradeRepublic, disconnectTr
+    openTrConfigModal, saveTrConfig, syncTradeRepublic, disconnectTr, openLog, copyLog, clearLog
   };
   window.App = App;
   // alias para los botones con onclick="App.closeModal()"
@@ -2657,6 +2717,9 @@
 
   // ---------- arranque ----------
   function boot() {
+    try { C.setLogger(logEvent); } catch (e) { /* opcional */ }
+    window.addEventListener('error', (e) => { logEvent('error', 'JS error: ' + (e.message || (e.error && e.error.message) || e.error)); });
+    window.addEventListener('unhandledrejection', (e) => { const r = e.reason; logEvent('error', 'Promise rechazada: ' + (r && (r.stack || r.message) || r)); });
     if (C.vaultExists()) {
       auth.mode = 'unlock';
       renderAuth();
