@@ -44,7 +44,7 @@ qemu-x86_64-static -L /usr/x86_64-linux-gnu "$BT/aapt2" compile --dir res -o bui
 echo "[2/6] Enlazando APK base y generando R.java..."
 qemu-x86_64-static -L /usr/x86_64-linux-gnu "$BT/aapt2" link -I "$PLATFORM" --manifest AndroidManifest.xml -o build/base.apk \
   --java build/gen -A assets --min-sdk-version 26 --target-sdk-version 35 \
-  --version-code 17 --version-name 1.4.7 --auto-add-overlay build/res.zip
+  --version-code 18 --version-name 1.4.8 --auto-add-overlay build/res.zip
 
 echo "[3/6] Compilando Java..."
 javac -source 11 -target 11 -classpath "$PLATFORM" -d build/classes java/com/securolocal/app/*.java $(find build/gen -name '*.java')

@@ -434,12 +434,13 @@
 
     const dinfo = C.dailyBudgetInfo(state);
     const savedStat = `<div class="stat-card"><small>Ahorro del mes</small><b class="${sum.net >= 0 ? 'income-text' : 'expense-text'}">${sum.net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(sum.net))}</b></div>`;
+    const tomorrowSub = dinfo ? `<span class="hint" style="display:block;margin-top:2px;font-size:10.5px">Mañana: ${fmtMoney(dinfo.nextDaily)}/día</span>` : '';
     const dailyStatBtn = (span) => span
       ? `<button class="stat-card" style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
-          <small style="margin:0">Presupuesto diario</small><b style="white-space:nowrap">${fmtMoney(dinfo.availableToday)}/día</b>
+          <span><small style="margin:0">Presupuesto diario</small>${tomorrowSub}</span><b style="white-space:nowrap">${fmtMoney(dinfo.availableToday)}/día</b>
         </button>`
       : `<button class="stat-card" style="display:block;text-align:left;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
-          <small>Presupuesto diario</small><b style="white-space:nowrap">${fmtMoney(dinfo.availableToday)}/día</b>
+          <small>Presupuesto diario</small><b style="white-space:nowrap">${fmtMoney(dinfo.availableToday)}/día</b>${tomorrowSub}
         </button>`;
     html += `<div class="grid2" style="margin-top:14px">${savedStat}`;
     if (budgets.length) {
@@ -629,7 +630,7 @@
         <div class="row-icon" style="background:#fff4e0">🌾</div>
         <div class="row-main">
           <div class="row-title">Presupuesto diario ${info.ended ? '· finalizado' : ''}</div>
-          <div class="row-sub">${info.ended ? 'Periodo terminado' : (info.beforeStart ? `Empieza el ${fmtDate(info.startDate)}` : `Quedan ${fmtMoney(info.remaining)} · ${info.restDays} día${info.restDays === 1 ? '' : 's'}`)}</div>
+          <div class="row-sub">${info.ended ? 'Periodo terminado' : (info.beforeStart ? `Empieza el ${fmtDate(info.startDate)} · Mañana: ${fmtMoney(info.nextDaily)}/día` : `Quedan ${fmtMoney(info.remaining)} · ${info.restDays} día${info.restDays === 1 ? '' : 's'} · Mañana: ${fmtMoney(info.nextDaily)}/día`)}</div>
         </div>
         <div style="text-align:right">
           <div class="hint">${info.ended ? 'Gastado' : 'Disponible hoy'}</div>
@@ -763,8 +764,8 @@
         <div class="bar ${pctTotal >= 100 ? 'over' : pctTotal >= 80 ? 'warn' : ''}"><span style="width:${pctTotal}%"></span></div>
         <div class="hint" style="margin-top:5px">${Math.round(pctTotal)}% del presupuesto total usado${info.remaining < 0 ? ` · excedido en ${fmtMoney(-info.remaining)}` : ''}</div>
       </div>
-      ${!before && !ended ? `<div class="hint" style="margin-top:8px">Tope diario = restante ÷ días que quedan (${fmtMoney(info.remaining)} ÷ ${info.restDays} = <b>${fmtMoney(info.dailyBudget)}</b>)</div>` : ''}
-      ${!ended && !before && info.spentToday > info.dailyBudget ? `<div class="hint-box warn" style="margin-top:8px">Hoy has gastado ${fmtMoney(info.spentToday)}; el reparto diario se ha ajustado a ${fmtMoney(info.dailyBudget)} para hoy y los próximos días.</div>` : ''}
+      ${!before && !ended ? `<div class="hint" style="margin-top:8px">Tope de hoy: <b>${fmtMoney(info.todayBudget)}</b> · Mañana: <b>${fmtMoney(info.nextDaily)}/día</b></div>` : ''}
+      ${!ended && !before && info.spentToday > info.todayBudget ? `<div class="hint-box warn" style="margin-top:8px">Hoy has gastado ${fmtMoney(info.spentToday)}; has superado el tope de hoy (${fmtMoney(info.todayBudget)}). Mañana tendrás ${fmtMoney(info.nextDaily)}/día.</div>` : ''}
       ${!ended ? `<div class="inline-actions" style="margin-top:12px">
         <button class="btn btn-sm btn-primary" onclick="App.dailyAddExpense()">${icon('plus')} Añadir gasto</button>
         <button class="btn btn-sm" onclick="App.openDailyBudgetModal()">${icon('edit')} Editar</button>
@@ -787,7 +788,7 @@
         <div class="hint" style="margin-bottom:4px">Gasto por día</div>
         <div class="daily-chart">${analytics.days.map(d => {
           const h = d.spent > 0 ? Math.max(3, Math.round((d.spent / maxBar) * 100)) : 0;
-          const cls = d.spent > info.dailyBudget && info.dailyBudget > 0 ? 'over' : d.spent > 0 ? 'has' : '';
+          const cls = d.spent > info.todayBudget && info.todayBudget > 0 ? 'over' : d.spent > 0 ? 'has' : '';
           return `<div class="daily-bar-wrap" title="${C.esc(d.date)}: ${C.esc(fmtMoney(d.spent))}"><div class="daily-bar ${cls} ${d.date === today ? 'today' : ''}" style="height:${h}%"></div></div>`;
         }).join('')}</div>
         <div class="hint" style="display:flex;justify-content:space-between;margin-top:4px"><span>${fmtDate(db.startDate)}</span><span>${fmtDate(db.endDate)}</span></div>

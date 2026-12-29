@@ -334,6 +334,7 @@
     'La app bloquea capturas de pantalla, no permite copias de seguridad de Android y se bloquea sola tras 2 minutos en segundo plano. No hay servidor propio ni cuentas en la nube.': 'Android backups are disabled and the app locks itself after 2 minutes in the background. There is no server and no cloud account.',
     'Restante del periodo': 'Remaining in period',
     'El tope diario se calcula automáticamente: presupuesto restante ÷ días que quedan (hoy incluido). Si hoy gastas mucho, el restante baja y el tope diario de hoy y de los próximos días baja contigo. Los gastos del periodo salen de tus movimientos (gastos y Bizums/reembolsos con categoría de gasto). Los traspasos entre cuentas no cuentan.': 'The daily cap is calculated automatically: remaining budget ÷ days left (including today). If you spend a lot today, the remaining budget goes down and so does the daily cap for today and the coming days. Period expenses come from your transactions (expenses and Bizums/refunds with an expense category). Transfers between accounts do not count.',
+    'Mañana: ': 'Tomorrow: ', 'Tope de hoy: ': 'Today\'s cap: ',
     // Países
     'España': 'Spain', 'Portugal': 'Portugal', 'Francia': 'France', 'Alemania': 'Germany', 'Italia': 'Italy',
     'Países Bajos': 'Netherlands', 'Bélgica': 'Belgium', 'Irlanda': 'Ireland', 'Austria': 'Austria',
@@ -427,6 +428,9 @@
     [/^Editando /, 'Editing '],
     [/^Tope diario = restante ÷ días que quedan/, 'Daily cap = remaining ÷ days left'],
     [/^Hoy has gastado (.+); el reparto diario se ha ajustado a (.+) para hoy y los próximos días\.$/, 'Today you spent $1; the daily share has been adjusted to $2 for today and the coming days.'],
+    [/Mañana: /g, 'Tomorrow: '],
+    [/Tope de hoy: /g, 'Today\'s cap: '],
+    [/^Hoy has gastado (.+); has superado el tope de hoy \((.+)\)\. Mañana tendrás (.+)\/día\.$/, 'Today you spent $1; you went over today\'s cap ($2). Tomorrow you will have $3/day.'],
     [/^Has superado el presupuesto en (.+)\.$/, 'You are over budget by $1.'],
     [/^Si (descripción|beneficiario) (contiene|es igual a) → (.+)$/, (m, f, match, cat) => `If ${f === 'descripción' ? 'description' : 'payee'} ${match === 'contiene' ? 'contains' : 'equals'} → ${cat}`],
     [/^Para llegar a (.+) en ese plazo necesitas$/, 'To reach $1 in that term you need'],

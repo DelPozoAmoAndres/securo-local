@@ -472,17 +472,20 @@
     const restDays = ended ? 0 : beforeStart ? totalDays : Math.max(0, daysInclusive(t, db.endDate));
     const p = dailyPeriodData(state, db, t);
     const remaining = round2(Number(db.amount) - p.totalSpent);
-    // Tope diario SIEMPRE en vivo: lo que queda entre los días que quedan (hoy incluido).
-    // Si hoy gastas mucho, el restante baja y el tope diario de hoy y de los próximos días baja.
-    const daily = (ended || restDays <= 0) ? 0 : Math.max(0, round2(remaining / restDays));
     const spentToday = (beforeStart || ended) ? 0 : p.spentToday;
-    // El restante ya descuenta lo gastado hoy; el tope diario es lo que puedes gastar hoy
-    // dentro del reparto (sin volver a restar lo gastado hoy).
-    const availableToday = ended ? 0 : daily;
+    // Tope asignado a hoy = (restante + gastado hoy) / días que quedan incluyendo hoy.
+    // Es lo que te tocaba hoy antes de descontar los gastos de hoy.
+    const todayBudget = ended ? 0 : Math.max(0, round2((remaining + spentToday) / Math.max(1, restDays)));
+    // Disponible hoy nunca es negativo: si te has pasado del tope de hoy, es 0.
+    const availableToday = (ended || beforeStart) ? (beforeStart ? todayBudget : 0) : Math.max(0, round2(todayBudget - spentToday));
+    // Dinero por día para los días siguientes (mañana en adelante): restante / días restantes sin hoy.
+    const daysAfterToday = Math.max(0, restDays - 1);
+    const nextDaily = (ended || beforeStart || daysAfterToday <= 0) ? 0 : Math.max(0, round2(remaining / daysAfterToday));
+    const daily = availableToday;
     return {
       ...db, today: t, totalDays, elapsedDays, restDays, beforeStart, ended,
-      totalSpent: p.totalSpent, spentToday, remaining, dailyBudget: daily,
-      availableToday, byDay: p.byDay, byCategory: p.byCategory, expenseCount: p.expenseCount
+      totalSpent: p.totalSpent, spentToday, remaining, todayBudget, dailyBudget: daily,
+      availableToday, nextDaily, byDay: p.byDay, byCategory: p.byCategory, expenseCount: p.expenseCount
     };
   }
   function createDailyBudget(state, data, today) {
