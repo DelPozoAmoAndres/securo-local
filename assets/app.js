@@ -61,13 +61,10 @@
     const val = Number(n) || 0;
     const code = C.safeCurrency(cur, currency());
     try {
-      const locale = I.locale();
-      const num = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val);
-      const parts = new Intl.NumberFormat(locale, { style: 'currency', currency: code }).formatToParts(0);
-      const symPart = parts.find(p => p.type === 'currency');
-      const symbol = symPart ? symPart.value : code;
-      // La moneda siempre detrás de la cantidad, en cualquier idioma.
-      return `${num} ${symbol}`;
+      // Posición, símbolo y separadores según la moneda y el locale (Intl/CLDR).
+      return new Intl.NumberFormat(I.locale(), {
+        style: 'currency', currency: code, minimumFractionDigits: 2, maximumFractionDigits: 2
+      }).format(val);
     } catch (e) {
       return `${val.toFixed(2)} ${code}`;
     }
