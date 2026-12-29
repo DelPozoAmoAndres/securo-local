@@ -31,39 +31,73 @@ a { color: var(--primary-dark); }
 
 /* ---------- Auth ---------- */
 #auth-screen {
-  position: fixed; inset: 0; background: linear-gradient(160deg, #06281f 0%, #0b3d2e 45%, #0f5f48 100%);
-  color: #fff; display: flex; flex-direction: column; z-index: 100; overflow-y: auto;
+  position: fixed; inset: 0; z-index: 100; overflow-y: auto; color: #fff;
+  background:
+    radial-gradient(120% 80% at 85% -10%, rgba(52, 211, 153, .28) 0%, rgba(52, 211, 153, 0) 55%),
+    radial-gradient(90% 60% at 0% 110%, rgba(16, 185, 129, .20) 0%, rgba(16, 185, 129, 0) 60%),
+    linear-gradient(165deg, #041a15 0%, #083024 45%, #0c4a38 100%);
+  display: flex; flex-direction: column;
 }
-.auth-top { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 36px 28px 12px; text-align: center; min-height: 220px; }
+#auth-screen::before {
+  content: ""; position: absolute; width: 340px; height: 340px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.06); top: -140px; left: -140px; pointer-events: none;
+}
+#auth-screen::after {
+  content: ""; position: absolute; width: 420px; height: 420px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.04); bottom: -220px; right: -160px; pointer-events: none;
+}
+.auth-lang { position: absolute; top: calc(16px + env(safe-area-inset-top)); right: 18px; display: flex; gap: 4px; z-index: 3; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(10px); }
+.auth-lang button { border: 0; background: transparent; color: rgba(255,255,255,.65); border-radius: 999px; padding: 6px 11px; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.auth-lang button.active { background: #34d399; color: #04120d; }
+.auth-top { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(64px + env(safe-area-inset-top)) 24px 8px; text-align: center; position: relative; z-index: 1; }
+.auth-brand { display: flex; flex-direction: column; align-items: center; margin-bottom: 22px; }
 .auth-logo {
-  width: 72px; height: 72px; border-radius: 22px; background: rgba(255,255,255,.12);
-  display: flex; align-items: center; justify-content: center; font-size: 36px; margin-bottom: 16px;
-  border: 1px solid rgba(255,255,255,.18);
+  width: 76px; height: 76px; border-radius: 24px; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(145deg, rgba(52,211,153,.28), rgba(255,255,255,.06));
+  border: 1px solid rgba(255,255,255,.18); box-shadow: 0 16px 36px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.2);
+  margin-bottom: 14px;
 }
-.auth-top h1 { font-size: 26px; letter-spacing: -.03em; }
-.auth-top p { color: rgba(255,255,255,.72); font-size: 14px; margin-top: 8px; max-width: 320px; }
-.pin-dots { display: flex; gap: 12px; justify-content: center; margin: 18px 0 8px; height: 16px; }
-.pin-dot { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.55); transition: all .12s; }
-.pin-dot.on { background: #34d399; border-color: #34d399; transform: scale(1.08); }
+.auth-logo svg { width: 38px; height: 38px; color: #ecfdf5; }
+.auth-brand h1 { font-size: 25px; font-weight: 800; letter-spacing: -.035em; }
+.auth-tagline { font-size: 12.5px; color: rgba(209,250,229,.66); margin-top: 4px; letter-spacing: .01em; }
+.auth-panel {
+  width: 100%; max-width: 340px; padding: 20px 18px 16px; border-radius: 24px;
+  background: rgba(255,255,255,.065); border: 1px solid rgba(255,255,255,.11);
+  backdrop-filter: blur(14px); box-shadow: 0 18px 40px rgba(0,0,0,.22);
+}
+.auth-step { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #6ee7b7; background: rgba(52,211,153,.12); border: 1px solid rgba(52,211,153,.22); padding: 4px 10px; border-radius: 999px; margin-bottom: 10px; }
+.auth-heading { font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.auth-sub { font-size: 13px; line-height: 1.5; color: rgba(226,245,238,.68); margin: 6px auto 0; max-width: 280px; }
+.pin-dots { display: flex; gap: 13px; justify-content: center; margin: 20px 0 4px; height: 16px; }
+.pin-dot { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.4); background: transparent; transition: transform .15s, background .15s, border-color .15s, box-shadow .15s; }
+.pin-dot.on { background: #34d399; border-color: #34d399; transform: scale(1.15); box-shadow: 0 0 14px rgba(52,211,153,.5); }
 .pin-dots.shake { animation: shake .35s; }
 @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-7px)} 75%{transform:translateX(7px)} }
-.pin-error { color: #fda4af; font-size: 13px; min-height: 18px; margin-top: 8px; text-align: center; }
-.keypad-wrap { padding: 10px 26px calc(28px + env(safe-area-inset-bottom)); }
-.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 320px; margin: 0 auto; }
+.pin-error { color: #fda4af; font-size: 12.5px; min-height: 18px; margin-top: 8px; text-align: center; }
+.keypad-wrap { padding: 18px 28px calc(26px + env(safe-area-inset-bottom)); position: relative; z-index: 1; flex-shrink: 0; }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; max-width: 300px; margin: 0 auto; }
 .key {
-  height: 64px; border-radius: 20px; border: 1px solid rgba(255,255,255,.12);
-  background: rgba(255,255,255,.08); color: #fff; font-size: 24px; font-weight: 600;
-  display: flex; align-items: center; justify-content: center; transition: background .12s, transform .08s;
-  user-select: none;
+  height: 62px; border-radius: 22px; border: 1px solid rgba(255,255,255,.11);
+  background: rgba(255,255,255,.07); color: #fff; font-size: 24px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center; transition: background .12s, transform .08s, border-color .12s;
+  user-select: none; backdrop-filter: blur(8px); box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
 }
-.key:active { background: rgba(255,255,255,.22); transform: scale(.96); }
-.key.ghost { background: transparent; border-color: transparent; font-size: 20px; }
-.auth-link { display: block; text-align: center; color: rgba(255,255,255,.7); font-size: 13px; margin-top: 16px; background: none; border: 0; width: 100%; padding: 10px; }
-.auth-note { font-size: 12px; color: rgba(255,255,255,.55); text-align: center; margin-top: 6px; padding: 0 12px; }
-
-.auth-lang { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 16px; display: flex; gap: 6px; z-index: 2; }
-.auth-lang button { border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; }
-.auth-lang button.active { background: #34d399; color: #04120d; border-color: #34d399; }
+.key:active { background: rgba(52,211,153,.22); border-color: rgba(52,211,153,.45); transform: scale(.95); }
+.key.ghost { background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; font-size: 13px; font-weight: 600; color: rgba(226,245,238,.72); }
+.key.ghost:active { background: rgba(255,255,255,.08); }
+.key svg { width: 23px; height: 23px; }
+.auth-note { display: flex; align-items: flex-start; gap: 7px; justify-content: center; font-size: 11.5px; line-height: 1.45; color: rgba(209,250,229,.55); text-align: left; max-width: 300px; margin: 16px auto 0; padding: 0 4px; }
+.auth-note svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 1px; color: #6ee7b7; opacity: .8; }
+@media (max-height: 700px) {
+  .auth-top { padding-top: calc(50px + env(safe-area-inset-top)); }
+  .auth-brand { margin-bottom: 14px; }
+  .auth-logo { width: 62px; height: 62px; border-radius: 20px; margin-bottom: 10px; }
+  .auth-logo svg { width: 30px; height: 30px; }
+  .auth-panel { padding: 15px 14px 12px; }
+  .pin-dots { margin: 13px 0 2px; }
+  .key { height: 54px; border-radius: 19px; }
+  .keypad { gap: 10px; }
+}
 
 /* ---------- App shell ---------- */
 #app-shell { max-width: 620px; margin: 0 auto; min-height: 100vh; position: relative; }

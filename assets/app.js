@@ -166,28 +166,40 @@
       : 'Introduce tu PIN para descifrar tus finanzas.';
     const dots = Array.from({ length: 6 }, (_, i) => `<div class="pin-dot ${i < auth.buffer.length ? 'on' : ''}"></div>`).join('');
     const curLang = I.getLang();
+    const logoWallet = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v10a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14" r="1.1" fill="currentColor" stroke="none"/></svg>`;
+    const shieldNote = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>`;
+    const backspaceIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12z"/><path d="m13 9 5 6M18 9l-5 6"/></svg>`;
+    const step = isSetup ? `<div class="auth-step">${auth.first ? '2 / 2' : '1 / 2'}</div>` : '';
+    const note = isSetup && !auth.first
+      ? 'Si olvidas el PIN no podrás recuperar los datos salvo que tengas una copia de seguridad.'
+      : (!isSetup ? 'Datos cifrados AES-256-GCM en este dispositivo. Sin servidor ni nube.' : '');
     el.innerHTML = `
       <div class="auth-lang" data-no-i18n>
         <button type="button" class="${curLang === 'es' ? 'active' : ''}" onclick="App.setLanguage('es')">ES</button>
         <button type="button" class="${curLang === 'en' ? 'active' : ''}" onclick="App.setLanguage('en')">EN</button>
       </div>
       <div class="auth-top">
-        <div class="auth-logo">🔒</div>
-        <h1>Securo Local</h1>
-        <p>${C.esc(sub)}</p>
-        <div class="pin-dots ${message ? 'shake' : ''}" id="pin-dots">${dots}</div>
-        <div class="pin-error" id="pin-error">${C.esc(message || '')}</div>
-        <p class="hint" style="color:rgba(255,255,255,.78);font-size:14px;font-weight:600;margin-top:4px">${title}</p>
+        <div class="auth-brand">
+          <div class="auth-logo">${logoWallet}</div>
+          <h1>Securo Local</h1>
+          <div class="auth-tagline">Tus finanzas, solo tuyas</div>
+        </div>
+        <div class="auth-panel">
+          ${step}
+          <div class="auth-heading">${title}</div>
+          <div class="auth-sub">${C.esc(sub)}</div>
+          <div class="pin-dots ${message ? 'shake' : ''}" id="pin-dots">${dots}</div>
+          <div class="pin-error" id="pin-error">${C.esc(message || '')}</div>
+        </div>
       </div>
       <div class="keypad-wrap">
         <div class="keypad">
           ${[1,2,3,4,5,6,7,8,9].map(n => `<button class="key" onclick="App.pinKey('${n}')">${n}</button>`).join('')}
-          <button class="key ghost" onclick="App.pinClear()">Borrar</button>
+          <button class="key ghost" onclick="App.pinClear()">Limpiar</button>
           <button class="key" onclick="App.pinKey('0')">0</button>
-          <button class="key ghost" onclick="App.pinBack()">⌫</button>
+          <button class="key ghost" aria-label="Borrar" onclick="App.pinBack()">${backspaceIcon}</button>
         </div>
-        ${isSetup && !auth.first ? `<p class="auth-note">Si olvidas el PIN no podrás recuperar los datos salvo que tengas una copia de seguridad.</p>` : ''}
-        ${!isSetup ? `<p class="auth-note">Datos cifrados AES-256-GCM en este dispositivo. Sin servidor ni nube.</p>` : ''}
+        ${note ? `<div class="auth-note">${shieldNote}<span>${C.esc(note)}</span></div>` : ''}
       </div>`;
     I.translateDom(el);
   }
