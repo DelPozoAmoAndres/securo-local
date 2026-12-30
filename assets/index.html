@@ -12,9 +12,12 @@
 
   <div id="app-shell" class="hidden">
     <header class="topbar">
-      <div>
-        <h1 class="topbar-title" id="topbar-title">Inicio</h1>
-        <div class="topbar-sub" id="topbar-sub"></div>
+      <div class="topbar-left">
+        <button type="button" class="topbar-back hidden" id="topbar-back" aria-label="Volver" onclick="App.closeSettingsSection()"></button>
+        <div class="topbar-titles">
+          <h1 class="topbar-title" id="topbar-title">Inicio</h1>
+          <div class="topbar-sub" id="topbar-sub"></div>
+        </div>
       </div>
       <div class="topbar-actions" id="topbar-actions"></div>
     </header>

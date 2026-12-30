@@ -279,6 +279,10 @@
       const acc = out.accounts.find(a => a.id === tx.accountId);
       tx.currency = safeCurrency(tx.currency, (acc && acc.currency) || out.settings.currency);
     }
+    // Mantén al día las reglas automáticas de Trade Republic en estados ya existentes.
+    if (out.tradeRepublic.phone && out.tradeRepublic.pin && out.rules.some(r => r && r.auto && r.source === 'trade_republic')) {
+      ensureTradeRepublicRules(out);
+    }
     // Extrae el remitente de Bizums antiguos si el concepto lo incluye y no había payee.
     for (const tx of out.transactions) {
       if (!tx.payee && tx.note) {
@@ -673,7 +677,7 @@
       pendingSellValue, pendingSellCount: pendingSells.length, pendingSells
     };
   }
-  const TR_AUTO_RULES = ['Limit-Buy-Order', 'Tilgung', 'Verkaufsorder', 'Kauforder', 'Zinsen', 'Dividende', 'Dividend'];
+  const TR_AUTO_RULES = ['Limit-Buy-Order', 'Limit-Sell-Order', 'Stop-Sell-Order', 'Stop-Buy-Order', 'Tilgung', 'Verkaufsorder', 'Kauforder', 'Sparplan ausgeführt', 'Saveback', 'Zinsen', 'Dividende', 'Dividend'];
   function ensureTradeRepublicRules(state) {
     if (!Array.isArray(state.rules)) state.rules = [];
     if (!Array.isArray(state.categories)) state.categories = [];

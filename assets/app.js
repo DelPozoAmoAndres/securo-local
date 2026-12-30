@@ -18,7 +18,8 @@
     month: C.todayISO().slice(0, 7),
     budgetMonth: C.todayISO().slice(0, 7),
     search: '', filter: 'all', accountFilter: '',
-    invMonth: C.todayISO().slice(0, 7), invFilter: 'all',
+    invMonth: C.todayISO().slice(0, 7), invFilter: 'all', expandedPositionId: null, expandedGoalId: null,
+    settingsSection: null, settingsEditId: null, settingsCatKind: 'expense', settingsOrgTab: 'recurring', bankFocus: null,
     expandedGroups: new Set(),
     mathInitial: null
   };
@@ -52,10 +53,78 @@
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/>',
     chart: '<path d="M4 19V5M4 19h16"/><path d="m7 15 4-5 3 3 6-7"/>',
-    fingerprint: '<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>'
+    fingerprint: '<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>',
+    chevronDown: '<path d="m6 9 6 6 6-6"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/>',
+    calculator: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"/>'
   };
   function icon(name, extra) {
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra || ''}>${ICON_PATHS[name] || ''}</svg>`;
+  }
+  const CAT_ICON_PATHS = {
+    cart: '<circle cx="9.5" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/><path d="M3 4h2l2.1 11.1a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.2L21 7H6"/>',
+    car: '<path d="M5 16v-4l1.7-4.2A2 2 0 0 1 8.5 6h7a2 2 0 0 1 1.8 1.2L19 12v4"/><path d="M5 12h14"/><circle cx="7.5" cy="16.5" r="1.4"/><circle cx="16.5" cy="16.5" r="1.4"/><path d="M6 19h12"/>',
+    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+    bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    utensils: '<path d="M6 3v8a2 2 0 0 0 4 0V3"/><path d="M8 11v10"/><path d="M17 3v18"/><path d="M15 3c0 4 4 4 4 0"/>',
+    bag: '<path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+    heart: '<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21l8.8-8.3a5 5 0 0 0 0-7.1z"/>',
+    play: '<circle cx="12" cy="12" r="9"/><path d="m10 8 5 4-5 4z"/>',
+    phone: '<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M10 18h4"/>',
+    book: '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0 0 4h12"/><path d="M8 7h6"/>',
+    plane: '<path d="m21 3-9 18-2-8-8-2z"/><path d="m21 3-11 11"/>',
+    box: '<path d="m12 3 9 5-9 5-9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+    briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/>',
+    chart: '<path d="M4 19V5M4 19h16"/><path d="m7 15 4-5 3 3 6-7"/>',
+    wallet: '<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v10a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="14" r="1"/>',
+    tag: '<path d="M20 12 12 20l-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8"/><path d="M12 8v12"/><path d="M12 8C10 8 8 7 8 5a2 2 0 0 1 4 0zm0 0c2 0 4-1 4-3a2 2 0 0 0-4 0z"/>',
+    paw: '<circle cx="12" cy="15" r="4"/><circle cx="6" cy="9" r="2"/><circle cx="10" cy="5.5" r="2"/><circle cx="14" cy="5.5" r="2"/><circle cx="18" cy="9" r="2"/>',
+    dumbbell: '<path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/>',
+    gamepad: '<path d="M6 8h12a4 4 0 0 1 4 4v2a3 3 0 0 1-5.4 1.8L15 14H9l-1.6 1.8A3 3 0 0 1 2 14v-2a4 4 0 0 1 4-4z"/><path d="M8 11v2M7 12h2"/><circle cx="16" cy="12" r=".8" fill="currentColor"/>',
+    coffee: '<path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 9h2a2 2 0 0 1 0 4h-2"/><path d="M7 2v2M11 2v2"/>',
+    receipt: '<path d="M5 3h14v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L7 20z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
+    wrench: '<path d="M14.5 6.5a4 4 0 0 0-5-5L12 4 9 7 6.5 4.5a4 4 0 0 0 5 5L4 17a2.8 2.8 0 0 0 4 4l7.5-7.5a4 4 0 0 0 5-5L18 11l-3 3z"/>',
+    swap: ICON_PATHS.swap
+  };
+  const CAT_ICON_KEYS = ['cart','car','home','bolt','utensils','bag','heart','play','phone','book','plane','box','briefcase','chart','wallet','gift','paw','dumbbell','gamepad','coffee','receipt','wrench'];
+  const DEFAULT_CAT_ICONS = {
+    cat_food: 'cart', cat_transport: 'car', cat_housing: 'home', cat_utilities: 'bolt',
+    cat_restaurants: 'utensils', cat_shopping: 'bag', cat_health: 'heart', cat_leisure: 'play',
+    cat_subscriptions: 'phone', cat_education: 'book', cat_travel: 'plane', cat_other: 'box',
+    cat_salary: 'briefcase', cat_investment: 'chart', cat_other_income: 'wallet', cat_investment_expense: 'chart'
+  };
+  const EMOJI_TO_ICON = {
+    '🛒': 'cart', '🚗': 'car', '🏠': 'home', '💡': 'bolt', '🍽️': 'utensils', '🍽': 'utensils',
+    '🛍️': 'bag', '🛍': 'bag', '💊': 'heart', '🎬': 'play', '📱': 'phone', '📚': 'book',
+    '✈️': 'plane', '✈': 'plane', '📦': 'box', '💼': 'briefcase', '📈': 'chart', '💰': 'wallet',
+    '🎁': 'gift', '🐾': 'paw', '🏋️': 'dumbbell', '🏋': 'dumbbell', '🎮': 'gamepad', '☕': 'coffee',
+    '🧾': 'receipt', '🔧': 'wrench'
+  };
+  function catIconKey(catOrKey) {
+    if (typeof catOrKey === 'string' && CAT_ICON_PATHS[catOrKey]) return catOrKey;
+    if (!catOrKey) return 'box';
+    if (catOrKey.icon && CAT_ICON_PATHS[catOrKey.icon]) return catOrKey.icon;
+    if (DEFAULT_CAT_ICONS[catOrKey.id]) return DEFAULT_CAT_ICONS[catOrKey.id];
+    if (catOrKey.emoji && EMOJI_TO_ICON[catOrKey.emoji]) return EMOJI_TO_ICON[catOrKey.emoji];
+    const name = C.normText(catOrKey.name || '');
+    const rules = [
+      [/aliment|food|supermerc|grocer/, 'cart'], [/transport|car|vehic/, 'car'], [/viv|hous|rent|alquiler/, 'home'],
+      [/suministr|util|light|agua|luz/, 'bolt'], [/restaur|comida|food|bar|cafe|coffee/, 'utensils'],
+      [/compra|shop|tienda/, 'bag'], [/salud|health|medic|farmacia/, 'heart'], [/ocio|leisure|entreten|play/, 'play'],
+      [/suscrip|subscrip|telef|phone/, 'phone'], [/educ|estudi|book/, 'book'], [/viaj|travel|vuelo/, 'plane'],
+      [/nomina|salary|sueldo|ingreso/, 'briefcase'], [/invers|invest|bolsa|fondo/, 'chart'],
+      [/ahorro|saving|wallet|efectivo/, 'wallet'], [/regalo|gift/, 'gift'], [/mascota|pet|paw/, 'paw'],
+      [/gym|deporte|fit/, 'dumbbell'], [/juego|game/, 'gamepad'], [/caf|coffee/, 'coffee'],
+      [/recibo|factura|receipt/, 'receipt'], [/repar|herramient|tool|wrench/, 'wrench']
+    ];
+    for (const [re, key] of rules) if (re.test(name)) return key;
+    return catOrKey.kind === 'income' ? 'wallet' : 'tag';
+  }
+  function catIcon(catOrKey, size, extra) {
+    const key = catIconKey(catOrKey);
+    const s = size || 22;
+    return `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="cat-ico" ${extra || ''}>${CAT_ICON_PATHS[key] || CAT_ICON_PATHS.tag}</svg>`;
   }
 
   // ---------- formato ----------
@@ -135,7 +204,7 @@
   }
   function txIcon(tx) {
     if (tx.type === 'transfer') return icon('swap');
-    return catOf(tx.categoryId).emoji || '📦';
+    return catIcon(catOf(tx.categoryId), 22);
   }
   function toast(msg, type) {
     const t = $('#toast');
@@ -158,6 +227,10 @@
     } catch (e) { /* no romper */ }
   }
   function openLog() {
+    if (screen === 'settings' && unlocked) {
+      ui.settingsSection = 'log'; ui.settingsEditId = null;
+      closeModal(); renderApp(); window.scrollTo(0, 0); return;
+    }
     const logs = (state.meta && Array.isArray(state.meta.logs)) ? state.meta.logs : [];
     const text = logs.slice().reverse().map(x => `${x.t} [${x.l}] ${x.m}`).join('\n');
     openModal('log', `
@@ -230,7 +303,6 @@
         <div class="auth-brand">
           <div class="auth-logo">${logoWallet}</div>
           <h1>Securo Local</h1>
-          <div class="auth-tagline">Tus finanzas, solo tuyas</div>
         </div>
         <div class="auth-panel">
           ${step}
@@ -241,12 +313,11 @@
         </div>
       </div>
       <div class="keypad-wrap">
-        ${showBio ? `<button type="button" class="biometric-btn" onclick="App.biometricUnlock()" ${auth.busy || auth.bioPrompting ? 'disabled' : ''}>${icon('fingerprint')}<span>${I.tr(auth.bioPrompting ? 'Esperando biometría…' : 'Usar huella o rostro')}</span></button>` : ''}
         <div class="keypad">
           ${[1,2,3,4,5,6,7,8,9].map(n => `<button class="key" tabindex="-1" onclick="App.pinKey('${n}')">${n}</button>`).join('')}
-          <button class="key ghost" tabindex="-1" onclick="App.pinClear()">Limpiar</button>
+          ${showBio ? `<button type="button" class="biometric-btn" aria-label="${I.tr(auth.bioPrompting ? 'Esperando biometría…' : 'Usar huella o rostro')}" onclick="App.biometricUnlock()" ${auth.busy || auth.bioPrompting ? 'disabled' : ''}>${icon('fingerprint')}</button>` : `<span class="key-spacer" aria-hidden="true"></span>`}
           <button class="key" tabindex="-1" onclick="App.pinKey('0')">0</button>
-          <button class="key ghost" tabindex="-1" aria-label="Borrar" onclick="App.pinBack()">${backspaceIcon}</button>
+          <button class="key ghost" tabindex="-1" aria-label="${I.tr('Borrar')}" onclick="App.pinBack()">${backspaceIcon}</button>
         </div>
         ${note ? `<div class="auth-note">${shieldNote}<span>${C.esc(note)}</span></div>` : ''}
       </div>`;
@@ -394,7 +465,7 @@
     if (typeof AndroidBridge !== 'undefined' && AndroidBridge.stopCallbackServer) { try { AndroidBridge.stopCallbackServer(); } catch (e) {} }
     closeModal();
     auth.mode = 'unlock'; auth.buffer = ''; auth.first = ''; auth.busy = false;
-    auth.bioPrompting = false; auth.bioAutoTried = !!skipBio;
+    auth.bioPrompting = false; auth.bioAutoTried = false; // siempre intentar biometría al bloquear si está activada
     $('#app-shell').classList.add('hidden');
     $('#bottom-nav').classList.add('hidden');
     $('#fab').classList.add('hidden');
@@ -417,6 +488,11 @@
       else closeModal();
       return true;
     }
+    if (ui.expandedGoalId) { collapseGoal(); return true; }
+    if (ui.expandedPositionId) { collapsePosition(); return true; }
+    if (ui.expandedGroups.size) { collapseGroups(); return true; }
+    if (unlocked && screen === 'settings' && ui.bankFocus) { collapseBankFocus(); return true; }
+    if (unlocked && screen === 'settings' && ui.settingsSection) { closeSettingsSection(); return true; }
     if (unlocked && screen !== 'home') { go('home'); return true; }
     return false;
   };
@@ -440,7 +516,11 @@
     { id: 'settings', label: 'Ajustes', icon: 'settings' }
   ];
   function go(id) {
-    if (screen === id) { renderApp(); return; }
+    if (id !== 'investments') ui.expandedPositionId = null;
+    if (id !== 'goals') ui.expandedGoalId = null;
+    if (id !== 'settings') { ui.settingsSection = null; ui.settingsEditId = null; ui.bankFocus = null; }
+    if (screen === id) { if (id === 'settings') { ui.settingsSection = null; ui.settingsEditId = null; ui.bankFocus = null; } renderApp(); return; }
+    if (id === 'settings') { ui.settingsSection = null; ui.settingsEditId = null; ui.bankFocus = null; }
     screen = id;
     renderApp();
     window.scrollTo(0, 0);
@@ -448,14 +528,31 @@
   function renderApp() {
     if (!unlocked) return;
     try { if (C.syncDailyBudget(state, C.todayISO())) persist(); } catch (e) { /* no bloquear la UI */ }
+    const minimalScreen = screen === 'home' || screen === 'movements' || screen === 'budgets' || screen === 'investments' || screen === 'goals' || screen === 'settings';
+    document.body.classList.toggle('home-v6-body', minimalScreen);
     const titles = { home: 'Inicio', movements: 'Movimientos', budgets: 'Presupuestos', investments: 'Inversiones', goals: 'Metas', settings: 'Ajustes' };
-    $('#topbar-title').textContent = titles[screen] || 'Securo Local';
-    const total = C.totalBalance(state);
+    const inSettingsSection = screen === 'settings' && !!ui.settingsSection;
+    const topTitle = inSettingsSection ? settingsSectionTitle(ui.settingsSection) : (titles[screen] || 'Securo Local');
+    const titleEl = $('#topbar-title');
+    titleEl.textContent = topTitle;
+    titleEl.style.fontSize = (inSettingsSection && topTitle.length > 17) ? '20px' : '';
     let subtitle = 'Datos cifrados en este dispositivo';
-    if (screen === 'home') subtitle = `${C.activeAccounts(state).length} cuenta${C.activeAccounts(state).length === 1 ? '' : 's'}`;
+    if (minimalScreen) subtitle = '';
     $('#topbar-sub').textContent = subtitle;
-    $('#topbar-actions').innerHTML = `
-      <button class="icon-btn" aria-label="Bloquear" onclick="App.lock()">${icon('lock')}</button>`;
+    const backBtn = $('#topbar-back');
+    if (backBtn) {
+      backBtn.classList.toggle('hidden', !inSettingsSection);
+      backBtn.innerHTML = inSettingsSection ? icon('back') : '';
+      backBtn.setAttribute('aria-label', I.tr('Volver'));
+    }
+    const topActions = $('#topbar-actions');
+    if (minimalScreen) {
+      topActions.classList.add('home-actions');
+      topActions.innerHTML = `<button type="button" class="home-icon-btn" aria-label="${I.tr('Bloquear')}" onclick="App.lock()">${icon('lock')}</button>`;
+    } else {
+      topActions.classList.remove('home-actions');
+      topActions.innerHTML = `<button class="icon-btn" aria-label="Bloquear" onclick="App.lock()">${icon('lock')}</button>`;
+    }
     $('#nav-inner').innerHTML = NAV.map(n => {
       const active = screen === n.id;
       return `<button class="nav-item ${active ? 'active' : ''}" onclick="App.go('${n.id}')">
@@ -463,7 +560,7 @@
       </button>`;
     }).join('');
     const fab = $('#fab');
-    const showFab = ['home', 'movements'].includes(screen);
+    const showFab = screen === 'movements' || screen === 'home';
     fab.classList.toggle('hidden', !showFab);
     fab.innerHTML = icon('plus');
     fab.onclick = function () { openTxModal(); };
@@ -472,8 +569,10 @@
       : screen === 'budgets' ? renderBudgets()
       : screen === 'investments' ? renderInvestments()
       : screen === 'goals' ? renderGoals()
-      : renderSettings();
+      : (inSettingsSection ? renderSettingsSection(ui.settingsSection) : renderSettings());
     I.translateDom(document.body);
+    if (screen === 'settings' && ui.settingsSection === 'mortgage') calcMortgage();
+    else if (screen === 'settings' && ui.settingsSection === 'savings') calcSavings();
     updateDailyWidget();
   }
   function updateDailyWidget() {
@@ -490,112 +589,139 @@
     const sum = C.monthSummary(state, ym);
     const accounts = C.activeAccounts(state);
     const budgets = C.budgetStatus(state, ym);
-    const totalBudget = budgets.reduce((s, b) => s + b.limit, 0);
-    const totalSpentBudget = budgets.reduce((s, b) => s + b.spent, 0);
-    const recent = state.transactions.filter(t => !t.groupId).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 6);
+    const recent = state.transactions.filter(t => !t.groupId && !C.isInvestmentTx(state, t)).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 5);
     const connections = (state.bank && state.bank.connections) || [];
     const trCfg = state.tradeRepublic || {};
-    const trConfigured = !!(trCfg.phone && trCfg.pin);
-    const connectionCount = connections.length + (trConfigured ? 1 : 0);
+    const trOn = !!(trCfg.phone && trCfg.pin);
+    const connectionCount = connections.length + (trOn ? 1 : 0);
     const expired = connections.some(c => c.status === 'expired');
-    const topCats = Object.entries(sum.byCategory).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    const maxCat = topCats.length ? topCats[0][1] : 1;
+    const dinfo = C.dailyBudgetInfo(state);
 
-    let html = `
-      <div class="balance-card">
-        <div class="balance-label">Saldo total</div>
-        <div class="balance-amount">${fmtMoney(totalBalanceDisplay())}</div>
-        <div class="balance-row">
-          <div class="balance-chip"><small>Ingresos del mes</small><b>+${fmtMoney(sum.income)}</b></div>
-          <div class="balance-chip"><small>Gastos del mes</small><b>${sum.expense >= 0 ? '−' : '+'}${fmtMoney(Math.abs(sum.expense))}</b></div>
-        </div>
-      </div>`;
+    let html = '';
+    if (expired) html += `<button type="button" class="home-alert" onclick="App.go('settings')">${I.tr('Alguna conexión bancaria ha caducado. Entra en Ajustes → Banco para reconectarla.')}</button>`;
 
     if (!accounts.length) {
-      html += `
-        <div class="card" style="margin-top:14px;text-align:center">
-          <div style="font-size:34px;margin-bottom:6px">👋</div>
-          <h2 style="font-size:17px">Empieza con tu primera cuenta</h2>
-          <p class="hint" style="margin:6px 0 14px">Añádela a mano o conecta tu banco europeo con Enable Banking. Todo se guarda cifrado en este móvil.</p>
-          <div class="form-actions">
-            <button class="btn btn-primary" onclick="App.openAccountModal()">Añadir cuenta</button>
-            <button class="btn" onclick="App.openConnectBank()">Conectar banco</button>
+      html += `<div class="home-empty" style="margin-bottom:8px">
+        <div style="font-size:28px;margin-bottom:6px">👋</div>
+        <b style="color:var(--text);font-size:15px">${I.tr('Empieza con tu primera cuenta')}</b>
+        <p style="margin-top:6px">${I.tr('Añádela a mano o conecta tu banco europeo con Enable Banking. Todo se guarda cifrado en este móvil.')}</p>
+        <div class="form-actions" style="margin-top:12px">
+          <button class="btn btn-sm btn-primary" onclick="App.openAccountModal()">${I.tr('Añadir cuenta')}</button>
+          <button class="btn btn-sm" onclick="App.openConnectBank()">${I.tr('Conectar banco')}</button>
+        </div>
+      </div>`;
+    }
+
+    // Bloque de saldo + conexiones + resumen de 3 columnas
+    let connHtml = '';
+    if (connectionCount > 0) {
+      const avatars = [];
+      if (connections.length) avatars.push(`<span class="home-avatar home-avatar-bank">${icon('bank')}</span>`);
+      if (trOn) avatars.push(`<span class="home-avatar home-avatar-tr">TR</span>`);
+      connHtml = `<div class="home-connections-row">
+        <button type="button" class="home-connections-info" onclick="App.go('settings')">
+          <span class="home-avatars">${avatars.join('')}</span>
+          <span>${connectionCount} ${I.tr(connectionCount === 1 ? 'conexión' : 'conexiones')}</span>
+        </button>
+        <button type="button" class="home-sync-btn" onclick="App.syncAllBanks()">${icon('refresh')}<span>${I.tr('Sincronizar')}</span></button>
+      </div>`;
+    }
+    html += `<section class="home-balance">
+      <div class="home-balance-label">${I.tr('Saldo total')}</div>
+      <div class="home-balance-amount">${fmtMoney(totalBalanceDisplay())}</div>
+      ${connHtml}
+      <div class="home-summary">
+        <div class="home-summary-item"><span>${I.tr('Ingresos')}</span><b class="income-text">+${fmtMoney(sum.income)}</b></div>
+        <div class="home-summary-item"><span>${I.tr('Gastos')}</span><b class="${sum.expense < 0 ? 'income-text' : 'expense-text'}">${sum.expense >= 0 ? '−' : '+'}${fmtMoney(Math.abs(sum.expense))}</b></div>
+        <div class="home-summary-item"><span>${I.tr('Ahorro')}</span><b class="${sum.net >= 0 ? 'income-text' : 'expense-text'}">${sum.net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(sum.net))}</b></div>
+      </div>
+    </section>`;
+
+    // Banda de presupuesto diario a sangre
+    if (dinfo) {
+      const pctRemaining = dinfo.amount > 0 ? Math.max(0, Math.min(100, (dinfo.remaining / dinfo.amount) * 100)) : 0;
+      const sub = dinfo.beforeStart
+        ? `${I.tr('Empieza el')} ${fmtDate(dinfo.startDate)}`
+        : dinfo.ended ? I.tr('Periodo terminado')
+        : `Mañana: ${fmtMoney(dinfo.nextDaily)}/día`;
+      const rightLabel = dinfo.ended ? I.tr('Gastado') : I.tr('Hoy');
+      const rightValue = dinfo.ended ? fmtMoney(dinfo.totalSpent) : `${fmtMoney(dinfo.availableToday)}/día`;
+      html += `<button type="button" class="home-daily-band" onclick="App.openDailyBudgetModal()">
+        <div class="home-daily-row">
+          <div class="home-daily-left">
+            <div class="home-daily-title">${I.tr('Presupuesto diario')}</div>
+            <div class="home-daily-sub">${sub}</div>
           </div>
-        </div>`;
-    }
-
-    if (connectionCount) {
-      const lastSync = connections.filter(c => c.lastSyncAt).map(c => c.lastSyncAt)
-        .concat(trConfigured && trCfg.lastSyncAt ? [trCfg.lastSyncAt] : [])
-        .sort().pop();
-      html += `
-        <div class="card" style="margin-top:12px;display:flex;align-items:center;gap:12px">
-          <div class="row-icon">${icon('bank')}</div>
-          <div class="row-main">
-            <div class="row-title">Bancos conectados</div>
-            <div class="row-sub">${connectionCount} conexión${connectionCount === 1 ? '' : 'es'} · ${lastSync ? 'Última sync: ' + new Date(lastSync).toLocaleDateString(I.locale()) : 'Sin sincronizar'}</div>
+          <div class="home-daily-right">
+            <div class="home-daily-label">${rightLabel}</div>
+            <div class="home-daily-value">${rightValue}</div>
           </div>
-          <button class="btn btn-sm ${expired ? 'btn-danger' : 'btn-primary'}" onclick="App.syncAllBanks()">${expired ? 'Reconectar' : 'Sincronizar'}</button>
-        </div>`;
-      if (expired) html += `<div class="hint-box warn" style="margin-top:10px">Alguna conexión bancaria ha caducado. Entra en Ajustes → Banco para reconectarla.</div>`;
+        </div>
+        <div class="home-daily-track"><span style="width:${pctRemaining}%"></span></div>
+      </button>`;
     }
 
-    const dinfo = C.dailyBudgetInfo(state);
-    const savedStat = `<div class="stat-card"><small>Ahorro del mes</small><b class="${sum.net >= 0 ? 'income-text' : 'expense-text'}">${sum.net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(sum.net))}</b></div>`;
-    const tomorrowSub = dinfo ? `<span class="hint" style="display:block;margin-top:2px;font-size:10.5px">Mañana: ${fmtMoney(dinfo.nextDaily)}/día</span>` : '';
-    const dailyStatBtn = (span) => span
-      ? `<button class="stat-card" style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
-          <span><small style="margin:0">Presupuesto diario</small>${tomorrowSub}</span><b style="white-space:nowrap">${fmtMoney(dinfo.availableToday)}/día</b>
-        </button>`
-      : `<button class="stat-card" style="display:block;text-align:left;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
-          <small>Presupuesto diario</small><b style="white-space:nowrap">${fmtMoney(dinfo.availableToday)}/día</b>${tomorrowSub}
-        </button>`;
-    html += `<div class="grid2" style="margin-top:14px">${savedStat}`;
+    // Presupuestos como ledger sin contenedor
     if (budgets.length) {
-      html += `<div class="stat-card"><small>Presupuestos</small><b>${fmtMoney(Math.max(0, totalBudget - totalSpentBudget))} libres</b></div>`;
-      if (dinfo) html += dailyStatBtn(true);
-    } else if (dinfo) {
-      html += dailyStatBtn(false);
-    } else {
-      html += `<div class="stat-card"><small>Presupuestos</small><b>Sin definir</b></div>`;
-    }
-    html += `</div>`;
-
-    if (budgets.length) {
-      html += `<div class="section-head"><h2>Presupuestos del mes</h2><button class="link-btn" onclick="App.go('budgets')">Ver todos</button></div>
-        <div class="card">`;
+      html += `<div class="home-section-head"><h2>${I.tr('Presupuestos')}</h2><button type="button" class="home-link-btn" onclick="App.go('budgets')">${I.tr('Ver todos')}</button></div>
+      <div class="home-ledger">`;
       budgets.slice(0, 3).forEach(b => {
         const cat = catOf(b.categoryId);
-        const cls = b.pct >= 100 ? 'over' : b.pct >= 80 ? 'warn' : '';
-        html += `<div class="budget-item">
-          <div class="budget-top"><span style="font-size:20px">${cat.emoji}</span><div style="flex:1"><b style="font-size:14px">${C.esc(cat.name)}</b></div><span style="font-size:13px;font-weight:600">${fmtMoney(b.spent)} <span style="color:var(--muted);font-weight:400">/ ${fmtMoney(b.limit)}</span></span></div>
-          <div class="bar ${cls}"><span style="width:${Math.min(100, b.pct)}%"></span></div>
-        </div>`;
-      });
-      html += `</div>`;
-    }
-
-    if (topCats.length) {
-      html += `<div class="section-head"><h2>Gastos por categoría</h2></div><div class="card">`;
-      topCats.forEach(([cid, amt]) => {
-        const cat = catOf(cid);
-        html += `<div style="padding:7px 0">
-          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px">
-            <span>${cat.emoji} ${C.esc(cat.name)}</span><b>${fmtMoney(amt)}</b>
+        const over = b.pct >= 100;
+        const warn = !over && b.pct >= 80;
+        const pctColor = over ? 'var(--danger)' : warn ? 'var(--warn)' : 'var(--muted)';
+        const barColor = over ? 'var(--danger)' : warn ? 'var(--warn)' : 'var(--primary)';
+        html += `<button type="button" class="home-ledger-row" onclick="App.openBudgetModal('${b.id}')">
+          <div class="home-ledger-top">
+            <div class="home-ledger-name-wrap">
+              <span class="home-cat-ico">${catIcon(cat, 18)}</span>
+              <div><div class="home-ledger-name">${C.esc(I.catName(cat))}</div><div class="home-ledger-sub">${fmtMoney(b.spent)} / ${fmtMoney(b.limit)}</div></div>
+            </div>
+            <span class="home-ledger-pct" style="color:${pctColor}">${Math.round(b.pct)}%</span>
           </div>
-          <div class="bar"><span style="width:${Math.max(4, (amt / maxCat) * 100)}%;background:${C.esc(cat.color || '#0f9d7a')}"></span></div>
-        </div>`;
+          <div class="home-ledger-bar"><span style="width:${Math.min(100, b.pct)}%;background:${barColor}"></span></div>
+        </button>`;
       });
       html += `</div>`;
     }
 
-    html += `<div class="section-head"><h2>Movimientos recientes</h2><button class="link-btn" onclick="App.go('movements')">Ver todos</button></div>`;
+    // Movimientos como extracto, sin iconos
+    html += `<div class="home-section-head"><h2>${I.tr('Movimientos')}</h2><button type="button" class="home-link-btn" onclick="App.go('movements')">${I.tr('Ver todos')}</button></div>`;
     if (!recent.length) {
-      html += `<div class="card empty"><span class="big">🧾</span>Sin movimientos todavía.<br>Añade uno con el botón + o importa un extracto.</div>`;
+      html += `<div class="home-empty">${I.tr('Sin movimientos todavía.')}<br>${I.tr('Añade uno con el botón + o importa un extracto.')}</div>`;
     } else {
-      html += `<div class="card"><div class="list">${recent.map(txRowHtml).join('')}</div></div>`;
+      html += `<div class="home-moves">${recent.map(homeMovementRow).join('')}</div>`;
     }
     return html;
+  }
+  function homeMovementRow(tx) {
+    let title, sub, amount, amountClass, onclick, ico;
+    if (tx.isGroup) {
+      title = tx.groupName || I.tr('Traspaso');
+      sub = `${I.tr('Traspaso')} · ${I.tr(fmtDateLong(tx.date))}`;
+      amount = fmtMoney(tx.amount, tx.currency);
+      amountClass = '';
+      onclick = `App.openGroupModal('${tx.id}')`;
+      ico = icon('swap');
+    } else {
+      title = txTitle(tx);
+      const cat = catOf(tx.categoryId);
+      const kind = tx.type === 'transfer' ? I.tr('Traspaso') : I.catName(cat);
+      sub = `${kind} · ${I.tr(fmtDateLong(tx.date))}`;
+      const sign = tx.type === 'expense' ? '−' : tx.type === 'income' ? '+' : '';
+      amount = `${sign}${fmtMoney(tx.amount, tx.currency)}`;
+      amountClass = tx.type === 'income' ? ' income' : tx.type === 'expense' ? ' expense' : '';
+      onclick = `App.openTxModal('${tx.id}')`;
+      ico = tx.type === 'transfer' ? icon('swap') : catIcon(cat, 19);
+    }
+    return `<button type="button" class="home-move-row" onclick="${onclick}">
+      <span class="home-move-ico">${ico}</span>
+      <div class="home-move-main">
+        <div class="home-move-title">${C.esc(title)}</div>
+        <div class="home-move-sub">${C.esc(sub)}</div>
+      </div>
+      <div class="home-move-amount${amountClass}">${amount}</div>
+    </button>`;
   }
   function totalBalanceDisplay() {
     return C.totalBalance(state);
@@ -641,34 +767,76 @@
   }
   function toggleGroup(gid) {
     if (ui.expandedGroups.has(gid)) ui.expandedGroups.delete(gid);
-    else ui.expandedGroups.add(gid);
+    else { ui.expandedGroups.clear(); ui.expandedGroups.add(gid); }
+    renderApp();
+  }
+  function collapseGroups() {
+    if (!ui.expandedGroups.size) return;
+    ui.expandedGroups.clear();
     renderApp();
   }
 
   // ---------- Movimientos ----------
   function renderMovements() {
     const accs = C.activeAccounts(state);
-    return `
-      <div class="month-nav">
-        <button class="icon-btn" onclick="App.shiftMonth(-1)">${icon('back')}</button>
-        <b>${monthLabel(ui.month)}</b>
-        <button class="icon-btn" onclick="App.shiftMonth(1)">${icon('chevron')}</button>
+    const sum = C.monthSummary(state, ui.month);
+    const currentAcc = ui.accountFilter ? accs.find(a => a.id === ui.accountFilter) : null;
+    const tabs = [['all', 'Todos'], ['expense', 'Gastos'], ['income', 'Ingresos'], ['transfer', 'Traspasos']];
+    let html = `<div class="move-month-nav">
+      <button type="button" class="move-month-btn" aria-label="${I.tr('Anterior')}" onclick="App.shiftMonth(-1)">${icon('back')}</button>
+      <b>${monthLabel(ui.month)}</b>
+      <button type="button" class="move-month-btn" aria-label="${I.tr('Siguiente')}" onclick="App.shiftMonth(1)">${icon('chevron')}</button>
+    </div>
+    <div class="home-summary move-summary">
+      <div class="home-summary-item"><span>${I.tr('Ingresos')}</span><b class="income-text">+${fmtMoney(sum.income)}</b></div>
+      <div class="home-summary-item"><span>${I.tr('Gastos')}</span><b class="${sum.expense < 0 ? 'income-text' : 'expense-text'}">${sum.expense >= 0 ? '−' : '+'}${fmtMoney(Math.abs(sum.expense))}</b></div>
+      <div class="home-summary-item"><span>${I.tr('Ahorro')}</span><b class="${sum.net >= 0 ? 'income-text' : 'expense-text'}">${sum.net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(sum.net))}</b></div>
+    </div>
+    <div class="move-search-row">
+      ${icon('search')}
+      <input id="move-search" type="search" placeholder="${I.tr('Buscar comercio, nota…')}" value="${C.esc(ui.search)}" oninput="App.onSearch(this.value)" autocomplete="off">
+      <button type="button" id="move-search-clear" class="move-search-clear ${ui.search ? '' : 'hidden'}" aria-label="${I.tr('Limpiar búsqueda')}" onclick="App.clearSearch()">${icon('x')}</button>
+    </div>
+    <div class="move-filter-row">
+      <div class="move-tabs">
+        ${tabs.map(([k, l]) => `<button type="button" class="move-tab ${ui.filter === k ? 'active' : ''}" onclick="App.setFilter('${k}')">${I.tr(l)}</button>`).join('')}
       </div>
-      <div class="search-box">${icon('search', 'style="width:18px;height:18px;color:#94a3b8"')}<input placeholder="Buscar concepto, comercio, nota…" value="${C.esc(ui.search)}" oninput="App.onSearch(this.value)"></div>
-      <div class="chip-row">
-        ${[['all', 'Todos'], ['expense', 'Gastos'], ['income', 'Ingresos'], ['transfer', 'Traspasos']].map(([k, l]) =>
-          `<button class="chip ${ui.filter === k ? 'active' : ''}" onclick="App.setFilter('${k}')">${l}</button>`).join('')}
-        ${accs.length > 1 ? `<select class="chip" style="padding:7px 10px" onchange="App.setAccountFilter(this.value)">
-          <option value="">Todas las cuentas</option>
-          ${accs.map(a => `<option value="${a.id}" ${ui.accountFilter === a.id ? 'selected' : ''}>${C.esc(a.name)}</option>`).join('')}
-        </select>` : ''}
-      </div>
-      <div id="tx-list">${renderTxListHtml()}</div>`;
+      ${accs.length > 1 ? `<button type="button" class="move-account-btn" onclick="App.openAccountFilterModal()"><span>${C.esc(currentAcc ? currentAcc.name : I.tr('Todas'))}</span>${icon('chevronDown')}</button>` : ''}
+    </div>
+    <div id="tx-list">${renderTxListHtml()}</div>`;
+    return html;
+  }
+  function openAccountFilterModal() {
+    const accs = C.activeAccounts(state);
+    openModal('accountFilter', `
+      <div class="sheet-head"><h2>${I.tr('Filtrar por cuenta')}</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
+      <div class="account-filter-list">
+        <button type="button" class="account-filter-row ${!ui.accountFilter ? 'active' : ''}" onclick="App.pickAccountFilter('')">
+          <span>${I.tr('Todas las cuentas')}</span>${!ui.accountFilter ? icon('check') : ''}
+        </button>
+        ${accs.map(a => `<button type="button" class="account-filter-row ${ui.accountFilter === a.id ? 'active' : ''}" onclick="App.pickAccountFilter('${a.id}')">
+          <span>${C.esc(a.name)}</span>${ui.accountFilter === a.id ? icon('check') : ''}
+        </button>`).join('')}
+      </div>`);
+  }
+  function pickAccountFilter(id) {
+    ui.accountFilter = id || '';
+    closeModal();
+    renderApp();
+  }
+  function clearSearch() {
+    ui.search = '';
+    const inp = $('#move-search');
+    if (inp) inp.value = '';
+    const clear = $('#move-search-clear');
+    if (clear) clear.classList.add('hidden');
+    updateTxList();
   }
   function filteredTx() {
     const q = C.normText(ui.search);
     return state.transactions.filter(tx => {
       if (tx.groupId) return false; // los miembros se ven dentro de su grupo
+      if (C.isInvestmentTx(state, tx)) return false; // inversiones: solo en Inversiones
       if (C.monthOf(tx.date) !== ui.month) return false;
       if (ui.filter !== 'all' && tx.type !== ui.filter) return false;
       const members = tx.isGroup ? C.groupMembers(state, tx.id) : null;
@@ -704,30 +872,84 @@
     if (currentDate) html += `</div></div>`;
     return html;
   }
-  function renderTxListHtml() {
-    const list = filteredTx();
-    if (!list.length) return `<div class="card empty" style="margin-top:12px"><span class="big">🔎</span>No hay movimientos con estos filtros.</div>`;
+  function movementRowHtml(tx, openId) {
+    if (tx.isGroup) return movementGroupRowHtml(tx, openId === tx.id);
+    const sign = tx.type === 'expense' ? '−' : tx.type === 'income' ? '+' : '';
+    const cat = catOf(tx.categoryId);
+    const kind = tx.type === 'transfer' ? I.tr('Traspaso') : `${tx.type === 'income' && cat.kind === 'expense' ? I.tr('Reembolso') + ' · ' : ''}${I.catName(cat)}`;
+    const sub = tx.type === 'transfer'
+      ? `${I.tr('Traspaso')} · ${accName(tx.accountId)} → ${accName(tx.toAccountId)}`
+      : `${kind} · ${accName(tx.accountId)}`;
+    return `<button type="button" class="tx-row move-row" onclick="App.openTxModal('${tx.id}')">
+      <span class="move-row-ico">${txIcon(tx)}</span>
+      <div class="tx-main">
+        <div class="tx-title">${C.esc(txTitle(tx))}</div>
+        <div class="tx-sub">${C.esc(sub)}</div>
+      </div>
+      ${tx.type === 'transfer'
+        ? `<div class="tx-amount transfer"><span class="transfer-tag" hidden>${I.tr('Traspaso')}</span><span>${fmtMoney(tx.amount, tx.currency)}</span></div>`
+        : `<div class="tx-amount ${tx.type}">${sign}${fmtMoney(tx.amount, tx.currency)}</div>`}
+    </button>`;
+  }
+  function movementGroupRowHtml(g, focused) {
+    const members = C.groupMembers(state, g.id);
+    const expanded = ui.expandedGroups.has(g.id);
+    const title = g.groupName || (members[0] ? txTitle(members[0]) : I.tr('Traspaso asociado'));
+    const accNames = [];
+    for (const m of members) {
+      const from = accName(m.accountId), to = m.toAccountId ? accName(m.toAccountId) : '';
+      if (from && from !== '—' && !accNames.includes(from)) accNames.push(from);
+      if (to && to !== '—' && !accNames.includes(to)) accNames.push(to);
+    }
+    const sub = `${I.tr('Traspaso')}${accNames.length ? ' · ' + accNames.join(' ↔ ') : ''}`;
+    return `<div class="move-group-block ${focused ? 'focus-group' : ''}">
+      <div class="tx-row group-row move-row move-group-row">
+        <button type="button" class="move-group-toggle" onclick="App.toggleGroup('${g.id}')">
+          <span class="move-row-ico">${icon('swap')}</span>
+          <div class="tx-main">
+            <div class="tx-title">${C.esc(title)}</div>
+            <div class="tx-sub">${C.esc(sub)}</div>
+          </div>
+          <div class="tx-amount transfer"><span>${fmtMoney(g.amount, g.currency)}</span></div>
+          <span class="group-chevron ${expanded ? 'open' : ''}">${icon('chevron')}</span>
+        </button>
+      </div>
+      ${expanded ? `<div class="group-detail move-group-detail">
+        <div class="move-group-members">${members.map(m => movementRowHtml(m)).join('')}</div>
+      </div>` : ''}
+    </div>`;
+  }
+  function renderMovementsListHtml(list, openId) {
+    if (!list.length) return `<div class="move-empty">${I.tr('No hay movimientos con estos filtros.')}</div>`;
     let html = '';
-    let currentDate = null, dayTotal = 0;
+    let currentDate = null, dayItems = [];
     const flushDay = () => {
       if (!currentDate) return;
-      // el total del día se muestra en la cabecera siguiente; simplificamos
+      html += `<div class="move-day-head"><span>${C.esc(I.tr(fmtDateLong(currentDate)))}</span></div>`;
+      html += `<div class="move-day-rows">${dayItems.map(tx => movementRowHtml(tx, openId)).join('')}</div>`;
     };
     list.forEach(tx => {
       if (tx.date !== currentDate) {
-        if (currentDate) html += `</div></div>`;
+        flushDay();
         currentDate = tx.date;
-        html += `<div class="day-head"><span>${C.esc(fmtDateLong(tx.date))}</span><span>${C.esc(fmtDate(tx.date))}</span></div><div class="card" style="padding:6px 14px"><div class="list">`;
+        dayItems = [];
       }
-      html += txRowHtml(tx);
+      dayItems.push(tx);
     });
-    if (currentDate) html += `</div></div>`;
-    const sum = C.monthSummary(state, ui.month);
-    html += `<div class="grid2" style="margin-top:14px">
-      <div class="stat-card"><small>Ingresos del mes</small><b class="income-text">+${fmtMoney(sum.income)}</b></div>
-      <div class="stat-card"><small>Gastos del mes</small><b class="${sum.expense >= 0 ? 'expense-text' : 'income-text'}">${sum.expense >= 0 ? '−' : '+'}${fmtMoney(Math.abs(sum.expense))}</b></div>
-    </div>`;
+    flushDay();
     return html;
+  }
+  function renderTxListHtml() {
+    const list = filteredTx();
+    const openId = (list.find(t => t.isGroup && ui.expandedGroups.has(t.id)) || {}).id || null;
+    if (!openId) return renderMovementsListHtml(list, null);
+    const actionBar = `<div class="group-action-bar">
+      <div class="group-action-inner">
+        <button type="button" class="group-action-btn" onclick="App.openGroupModal('${openId}')">${icon('edit')}<span>${I.tr('Editar grupo')}</span></button>
+        <button type="button" class="group-action-btn danger" onclick="App.dissolveGroup('${openId}')">${icon('trash')}<span>${I.tr('Deshacer grupo')}</span></button>
+      </div>
+    </div>`;
+    return renderMovementsListHtml(list, openId) + `<div class="group-focus-backdrop" onclick="App.collapseGroups()"></div>` + actionBar;
   }
   function updateTxList() {
     const el = $('#tx-list');
@@ -768,75 +990,147 @@
     const list = C.budgetStatus(state, ym);
     const totalLimit = list.reduce((s, b) => s + b.limit, 0);
     const totalSpent = list.reduce((s, b) => s + b.spent, 0);
-    const pct = totalLimit > 0 ? Math.min(100, (totalSpent / totalLimit) * 100) : 0;
-    let html = dailyBudgetCardHtml() + `
-      <div class="section-head" style="margin-top:4px"><h2>Presupuestos por categoría</h2></div>
-      <div class="month-nav">
-        <button class="icon-btn" onclick="App.shiftBudgetMonth(-1)">${icon('back')}</button>
-        <b>${monthLabel(ym)}</b>
-        <button class="icon-btn" onclick="App.shiftBudgetMonth(1)">${icon('chevron')}</button>
-      </div>`;
-    if (!list.length) {
-      html += `<div class="card empty"><span class="big">🎯</span>Aún no tienes presupuestos.<br>Crea un límite mensual por categoría para controlar tus gastos.</div>`;
-    } else {
-      html += `<div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
-          <div><small style="color:var(--muted);font-size:12px">Total presupuestado</small><div style="font-size:22px;font-weight:800">${fmtMoney(totalSpent)} <span style="font-size:13px;color:var(--muted);font-weight:500">de ${fmtMoney(totalLimit)}</span></div></div>
-          <span class="badge ${pct >= 100 ? 'red' : pct >= 80 ? 'amber' : 'green'}">${Math.round((totalSpent / totalLimit) * 100)}%</span>
+    const available = C.round2(totalLimit - totalSpent);
+    const dinfo = C.dailyBudgetInfo(state);
+
+    let html = '';
+    if (dinfo) {
+      const pctRemaining = dinfo.amount > 0 ? Math.max(0, Math.min(100, (dinfo.remaining / dinfo.amount) * 100)) : 0;
+      const sub = dinfo.beforeStart
+        ? `${I.tr('Empieza el')} ${fmtDate(dinfo.startDate)}`
+        : dinfo.ended ? I.tr('Periodo terminado')
+        : `${I.tr('Mañana:')} ${fmtMoney(dinfo.nextDaily)}/${I.tr('día')} · ${dinfo.restDays} ${I.tr(dinfo.restDays === 1 ? 'día restante' : 'días restantes')}`;
+      const rightLabel = dinfo.ended ? I.tr('Gastado') : I.tr('Hoy');
+      const rightValue = dinfo.ended ? fmtMoney(dinfo.totalSpent) : `${fmtMoney(dinfo.availableToday)}/${I.tr('día')}`;
+      html += `<button type="button" class="home-daily-band" onclick="App.openDailyBudgetModal()">
+        <div class="home-daily-row">
+          <div class="home-daily-left">
+            <div class="home-daily-title">${I.tr('Presupuesto diario')}</div>
+            <div class="home-daily-sub">${sub}</div>
+          </div>
+          <div class="home-daily-right">
+            <div class="home-daily-label">${rightLabel}</div>
+            <div class="home-daily-value">${rightValue}</div>
+          </div>
         </div>
-        <div class="bar ${pct >= 100 ? 'over' : pct >= 80 ? 'warn' : ''}"><span style="width:${pct}%"></span></div>
-        <div class="hint" style="margin-top:8px">${totalLimit - totalSpent >= 0 ? `Te quedan ${fmtMoney(totalLimit - totalSpent)} este mes.` : `Has superado el presupuesto en ${fmtMoney(totalSpent - totalLimit)}.`}</div>
-      </div>
-      <div class="section-head"><h2>Por categoría</h2><button class="link-btn" onclick="App.openBudgetModal()">+ Añadir</button></div>
-      <div class="card">`;
+        <div class="home-daily-track"><span style="width:${pctRemaining}%"></span></div>
+      </button>`;
+    } else {
+      html += `<button type="button" class="home-daily-band" onclick="App.openDailyBudgetModal()">
+        <div class="home-daily-row">
+          <div class="home-daily-left">
+            <div class="home-daily-title">${I.tr('Presupuesto diario')}</div>
+            <div class="home-daily-sub">${I.tr('Sin definir')}</div>
+          </div>
+          <div class="home-daily-right">
+            <div class="home-daily-action">${I.tr('Crear')}</div>
+          </div>
+        </div>
+      </button>`;
+    }
+
+    html += `<div class="move-month-nav">
+      <button type="button" class="move-month-btn" aria-label="${I.tr('Anterior')}" onclick="App.shiftBudgetMonth(-1)">${icon('back')}</button>
+      <b>${monthLabel(ym)}</b>
+      <button type="button" class="move-month-btn" aria-label="${I.tr('Siguiente')}" onclick="App.shiftBudgetMonth(1)">${icon('chevron')}</button>
+    </div>`;
+
+    if (list.length) {
+      html += `<div class="home-summary move-summary">
+        <div class="home-summary-item"><span>${I.tr('Presupuestado')}</span><b>${fmtMoney(totalLimit)}</b></div>
+        <div class="home-summary-item"><span>${I.tr('Gastado')}</span><b class="${totalSpent < 0 ? 'income-text' : 'expense-text'}">${totalSpent < 0 ? '+' : '−'}${fmtMoney(Math.abs(totalSpent))}</b></div>
+        <div class="home-summary-item"><span>${I.tr('Disponible')}</span><b class="${available >= 0 ? 'income-text' : 'expense-text'}">${available >= 0 ? '' : '−'}${fmtMoney(Math.abs(available))}</b></div>
+      </div>`;
+    }
+
+    html += `<div class="home-section-head"><h2>${I.tr('Por categoría')}</h2><button type="button" class="home-link-btn" onclick="App.openBudgetModal()">${I.tr('Añadir')}</button></div>`;
+    if (!list.length) {
+      html += `<div class="home-empty" style="text-align:left">${I.tr('Aún no tienes presupuestos.')}<br>${I.tr('Crea un límite mensual por categoría para controlar tus gastos.')}</div>`;
+    } else {
+      html += `<div class="home-ledger">`;
       list.forEach(b => {
         const cat = catOf(b.categoryId);
-        const cls = b.pct >= 100 ? 'over' : b.pct >= 80 ? 'warn' : '';
-        html += `<button class="budget-item" style="display:block;width:100%;border:0;background:none;text-align:left" onclick="App.openBudgetModal('${b.id}')">
-          <div class="budget-top">
-            <div class="tx-icon" style="background:${C.esc(cat.color || '#0f9d7a')}22">${cat.emoji}</div>
-            <div style="flex:1"><b style="font-size:14.5px">${C.esc(cat.name)}</b><div class="hint">${b.remaining >= 0 ? `Quedan ${fmtMoney(b.remaining)}` : `Excedido ${fmtMoney(-b.remaining)}`}</div></div>
-            <div style="text-align:right"><b style="font-size:14px">${fmtMoney(b.spent)}</b><div class="hint">de ${fmtMoney(b.limit)}</div></div>
+        const over = b.pct >= 100;
+        const warn = !over && b.pct >= 80;
+        const pctColor = over ? 'var(--danger)' : warn ? 'var(--warn)' : 'var(--muted)';
+        const barColor = over ? 'var(--danger)' : warn ? 'var(--warn)' : 'var(--primary)';
+        html += `<button type="button" class="home-ledger-row" onclick="App.openBudgetModal('${b.id}')">
+          <div class="home-ledger-top">
+            <div class="home-ledger-name-wrap">
+              <span class="home-cat-ico">${catIcon(cat, 18)}</span>
+              <div><div class="home-ledger-name">${C.esc(I.catName(cat))}</div><div class="home-ledger-sub">${fmtMoney(b.spent)} / ${fmtMoney(b.limit)}</div></div>
+            </div>
+            <span class="home-ledger-pct" style="color:${pctColor}">${Math.round(b.pct)}%</span>
           </div>
-          <div class="bar ${cls}"><span style="width:${Math.min(100, b.pct)}%"></span></div>
+          <div class="home-ledger-bar"><span style="width:${Math.min(100, b.pct)}%;background:${barColor}"></span></div>
         </button>`;
       });
       html += `</div>`;
     }
-    html += `<div style="margin-top:14px"><button class="btn btn-primary btn-block" onclick="App.openBudgetModal()">${icon('plus')} Añadir presupuesto</button></div>`;
     return html;
   }
 
   // ---------- Metas ----------
   function renderGoals() {
     const goals = state.goals.map(C.goalInfo);
-    let html = '';
+    let html = `<div class="home-section-head" style="margin-top:12px"><h2>${I.tr('Tus metas')}</h2><button type="button" class="home-link-btn" onclick="App.openGoalModal()">${I.tr('Añadir')}</button></div>`;
     if (!goals.length) {
-      html += `<div class="card empty"><span class="big">🏆</span>Aún no tienes metas de ahorro.<br>Crea un objetivo (viaje, fondo de emergencia…) y la app calcula cuánto guardar al mes.</div>`;
-    } else {
-      goals.forEach(g => {
-        html += `<div class="card goal-card">
-          <div class="goal-top">
-            <div class="goal-emoji">${C.esc(g.emoji || '🎯')}</div>
-            <div style="flex:1;min-width:0">
-              <div style="font-weight:700;font-size:15.5px">${C.esc(g.name)}</div>
-              <div class="hint">${g.deadline ? `Objetivo: ${fmtDate(g.deadline)}${g.monthlyNeeded != null ? ` · ${fmtMoney(g.monthlyNeeded)}/mes` : ''}` : 'Sin fecha límite'}</div>
-            </div>
-            <button class="icon-btn" style="width:34px;height:34px" onclick="App.openGoalModal('${g.id}')">${icon('edit')}</button>
-          </div>
-          <div class="goal-amounts"><b>${fmtMoney(g.current)}</b><span>de ${fmtMoney(g.target)} · ${Math.round(g.pct)}%</span></div>
-          <div class="bar ${g.pct >= 100 ? '' : ''}"><span style="width:${g.pct}%;background:${C.esc(g.color || '#0f9d7a')}"></span></div>
-          <div class="goal-actions">
-            <button class="btn btn-sm btn-primary" style="flex:1" onclick="App.openGoalContribution('${g.id}')">${icon('plus')} Aportar</button>
-            <span class="hint" style="align-self:center">${g.remaining > 0 ? `Faltan ${fmtMoney(g.remaining)}` : '¡Meta conseguida! 🎉'}</span>
-          </div>
-        </div>`;
-      });
+      html += `<div class="home-empty" style="text-align:left">${I.tr('Aún no tienes metas de ahorro.')}<br>${I.tr('Crea un objetivo (viaje, fondo de emergencia…) y la app calcula cuánto guardar al mes.')}</div>`;
+      return html;
     }
-    html += `<div style="margin-top:14px"><button class="btn btn-primary btn-block" onclick="App.openGoalModal()">${icon('plus')} Añadir meta</button></div>`;
+    const expandedGoal = goals.find(g => g.id === ui.expandedGoalId) || null;
+    html += `<div class="goals-list">`;
+    goals.forEach(g => {
+      const pct = Math.max(0, Math.min(100, Math.round(g.pct)));
+      const expanded = expandedGoal && expandedGoal.id === g.id;
+      const meta = g.deadline ? `${fmtDate(g.deadline)}${g.monthlyNeeded != null ? ` · ${fmtMoney(g.monthlyNeeded)}/${I.tr('mes')}` : ''}` : '';
+      html += `<div class="goal-block ${expanded ? 'focus-goal' : ''}">
+        <button type="button" class="goal-row" onclick="App.toggleGoal('${g.id}')">
+          <span class="goal-ico">${icon('target')}</span>
+          <span class="goal-name">${C.esc(g.name)}</span>
+          <span class="goal-pct" style="color:${pct > 0 ? 'var(--primary)' : 'var(--muted)'}">${pct}%</span>
+        </button>
+        <div class="goal-bar"><span style="width:${pct}%"></span></div>
+        <div class="goal-meta">
+          <span>${fmtMoney(g.current)} ${I.tr('de')} ${fmtMoney(g.target)}</span>
+          <span class="${g.remaining <= 0 ? 'goal-done' : ''}">${g.remaining > 0 ? `${I.tr('Faltan')} ${fmtMoney(g.remaining)}` : I.tr('Meta conseguida')}</span>
+        </div>
+        ${meta ? `<div class="goal-deadline">${C.esc(meta)}</div>` : ''}
+        ${expanded ? (() => {
+          const contribs = (Array.isArray(g.contributions) ? g.contributions : []).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+          return `<div class="goal-history">
+            <div class="goal-history-head">${I.tr('Aportaciones')} <span>· ${contribs.length}</span></div>
+            ${contribs.length ? contribs.map(c => {
+              const amt = Number(c.amount) || 0;
+              const note = c.note ? ` · ${I.tr(c.note)}` : '';
+              return `<div class="goal-contrib-row"><span>${C.esc(fmtDate(c.date))}${C.esc(note)}</span><b style="color:${amt >= 0 ? 'var(--income)' : 'var(--expense)'}">${amt > 0 ? '+' : ''}${fmtMoney(amt)}</b></div>`;
+            }).join('') : `<div class="goal-history-empty">${I.tr('Sin aportaciones todavía.')}</div>`}
+          </div>`;
+        })() : ''}
+      </div>`;
+    });
+    html += `</div>`;
+    if (expandedGoal) {
+      html += `<div class="group-focus-backdrop" onclick="App.collapseGoal()"></div>
+      <div class="group-action-bar">
+        <div class="group-action-inner">
+          <button type="button" class="group-action-btn goal-primary" onclick="App.openGoalContribution('${expandedGoal.id}')">${icon('plus')}<span>${I.tr('Aportar')}</span></button>
+          <button type="button" class="group-action-btn" onclick="App.openGoalModal('${expandedGoal.id}')">${icon('edit')}<span>${I.tr('Editar')}</span></button>
+        </div>
+      </div>`;
+    }
     return html;
   }
-
+  function toggleGoal(id) {
+    if (!id) return;
+    ui.expandedGoalId = ui.expandedGoalId === id ? null : id;
+    renderApp();
+  }
+  function collapseGoal() {
+    if (!ui.expandedGoalId) return;
+    ui.expandedGoalId = null;
+    renderApp();
+  }
   // ---------- Presupuesto diario estilo Buckwheat ----------
   function renderDaily() {
     const linkBack = `<button class="link-btn" style="padding-left:0;margin-bottom:6px" onclick="App.go('budgets')">← Presupuestos</button>`;
@@ -928,7 +1222,7 @@
       analytics.categories.slice(0, 8).forEach(({ id, amount }) => {
         const cat = catOf(id);
         html += `<div style="padding:7px 0">
-          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span>${cat.emoji} ${C.esc(cat.name)}</span><b>${fmtMoney(amount)}</b></div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span style="display:inline-flex;align-items:center;gap:6px;color:#101312">${catIcon(cat, 16)} ${C.esc(I.catName(cat))}</span><b>${fmtMoney(amount)}</b></div>
           <div class="bar"><span style="width:${Math.max(4, (amount / maxCat) * 100)}%;background:${C.esc(cat.color || '#0f9d7a')}"></span></div>
         </div>`;
       });
@@ -1017,6 +1311,7 @@
     return parts.join(isEn ? ' and ' : ' y ');
   }
   function openMortgageCalc() {
+    if (screen === 'settings') { ui.settingsEditId = null; ui.settingsSection = 'mortgage'; closeModal(); renderApp(); window.scrollTo(0, 0); return; }
     openModal('mortgageCalc', `
       <div class="sheet-head"><h2>Calculadora de hipoteca</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <div class="card">
@@ -1047,28 +1342,30 @@
     const r = C.calcMortgage(data);
     const interestPct = r.totalPaid > 0 ? (r.totalInterest / r.totalPaid) * 100 : 0;
     box.innerHTML = `
-      <div class="balance-card" style="margin-top:14px;padding:16px">
-        <div class="balance-label">Cuota mensual estimada</div>
-        <div class="balance-amount" style="font-size:30px;margin:4px 0 0">${fmtMoney(r.monthlyPayment)}</div>
-        ${r.months ? `<div class="hint" style="color:rgba(255,255,255,.78);margin-top:4px">${r.months} mensualidades · interés ${String(r.annualRate).replace('.', ',')} %</div>` : ''}
+      <div class="settings-section-title">${I.tr('Resultado')}</div>
+      <div class="settings-hero">
+        <span class="settings-hero-label">${I.tr('Cuota mensual estimada')}</span>
+        <b class="settings-hero-value" style="color:var(--primary)">${fmtMoney(r.monthlyPayment)}</b>
+        ${r.months ? `<span class="settings-hero-sub">${r.months} mensualidades · interés ${String(r.annualRate).replace('.', ',')} %</span>` : ''}
       </div>
-      <div class="grid2" style="margin-top:10px">
-        <div class="stat-card"><small>Importe financiado</small><b>${fmtMoney(r.loanAmount)}</b></div>
-        <div class="stat-card"><small>Intereses totales</small><b class="expense-text">${fmtMoney(r.totalInterest)}</b></div>
-        <div class="stat-card"><small>Total pagado al banco</small><b>${fmtMoney(r.totalPaid)}</b></div>
-        <div class="stat-card"><small>Entrada</small><b>${fmtMoney(r.downPayment)}</b></div>
-        <div class="stat-card"><small>Gastos de compra</small><b>${fmtMoney(r.costs)}</b></div>
-        <div class="stat-card"><small>Dinero inicial necesario</small><b>${fmtMoney(r.initialCash)}</b></div>
+      <div class="settings-section-title">${I.tr('Préstamo')}</div>
+      <div class="settings-list">
+        <div class="settings-kv-row"><span>${I.tr('Importe financiado')}</span><b>${fmtMoney(r.loanAmount)}</b></div>
+        <div class="settings-kv-row"><span>${I.tr('Intereses totales')}</span><b style="color:var(--expense)">${fmtMoney(r.totalInterest)}</b></div>
+        <div class="settings-kv-row"><span>${I.tr('Total pagado al banco')}</span><b>${fmtMoney(r.totalPaid)}</b></div>
       </div>
-      <div class="card" style="margin-top:10px;box-shadow:none">
-        <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>Capital</span><b>${fmtMoney(r.loanAmount)}</b></div>
-        <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:8px"><span>Intereses</span><b>${fmtMoney(r.totalInterest)}</b></div>
-        <div class="bar"><span style="width:${Math.max(0, Math.min(100, 100 - interestPct))}%;background:var(--primary)"></span></div>
-        <div class="hint" style="margin-top:6px">Los intereses son el ${interestPct.toFixed(1).replace('.', ',')} % de lo que pagarás al banco. Coste total de la compra (precio + gastos): ${fmtMoney(r.totalPurchaseCost)}.</div>
-      </div>`;
+      <div class="settings-section-title">${I.tr('Compra')}</div>
+      <div class="settings-list">
+        <div class="settings-kv-row"><span>${I.tr('Entrada')}</span><b>${fmtMoney(r.downPayment)}</b></div>
+        <div class="settings-kv-row"><span>${I.tr('Gastos de compra')}</span><b>${fmtMoney(r.costs)}</b></div>
+        <div class="settings-kv-row"><span>${I.tr('Coste total de la compra')}</span><b>${fmtMoney(r.totalPurchaseCost)}</b></div>
+        <div class="settings-kv-row"><span>${I.tr('Dinero inicial necesario')}</span><b>${fmtMoney(r.initialCash)}</b></div>
+      </div>
+      <p class="hint" style="margin-top:10px">${I.tr('Los intereses son el')} ${interestPct.toFixed(1).replace('.', ',')} % ${I.tr('de lo que pagarás al banco.')}</p>`;
     I.translateDom(box);
   }
   function openSavingsCalc() {
+    if (screen === 'settings') { ui.settingsEditId = null; ui.settingsSection = 'savings'; closeModal(); renderApp(); window.scrollTo(0, 0); return; }
     openModal('savingsCalc', `
       <div class="sheet-head"><h2>Calculadora de ahorro</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <div class="card">
@@ -1112,27 +1409,26 @@
       const when = C.addMonthsISO(C.todayISO(), r.monthsToGoal);
       sub = `Llegarías alrededor de ${fmtDate(when)} (${r.monthsToGoal} mes${r.monthsToGoal === 1 ? '' : 'es'}).`;
     }
-    let html = `
-      <div class="balance-card" style="margin-top:14px;padding:16px">
-        <div class="balance-label">${C.esc(mainLabel)}</div>
-        <div class="balance-amount" style="font-size:${String(mainValue).length > 10 ? '24px' : '30px'};margin:4px 0 0">${C.esc(mainValue)}</div>
-        ${sub ? `<div class="hint" style="color:rgba(255,255,255,.8);margin-top:6px">${C.esc(sub)}</div>` : ''}
-      </div>`;
+    const goalRows = [];
     if (r.monthsToGoal != null && r.goal > 0) {
-      html += `<div class="grid2" style="margin-top:10px">
-        <div class="stat-card"><small>Total aportado hasta la meta</small><b>${fmtMoney(r.totalContributedToGoal)}</b></div>
-        <div class="stat-card"><small>Intereses estimados</small><b class="income-text">${fmtMoney(r.interestAtGoal)}</b></div>
-      </div>`;
+      goalRows.push(`<div class="settings-kv-row"><span>${I.tr('Total aportado hasta la meta')}</span><b>${fmtMoney(r.totalContributedToGoal)}</b></div>`);
+      goalRows.push(`<div class="settings-kv-row"><span>${I.tr('Intereses estimados')}</span><b style="color:var(--income)">${fmtMoney(r.interestAtGoal)}</b></div>`);
     }
+    const planRows = [];
     if (r.planMonths > 0) {
-      html += `<div class="card" style="margin-top:10px;box-shadow:none">
-        <b style="font-size:14px">En ${C.esc(String(r.years).replace('.', ','))} año${r.years === 1 ? '' : 's'}</b>
-        <div class="kv"><span>Tendrías ahorrado</span><b>${fmtMoney(r.futureAtYears)}</b></div>
-        <div class="kv"><span>De tu bolsillo</span><span>${fmtMoney(r.contributionsAtYears)}</span></div>
-        <div class="kv"><span>Intereses generados</span><b class="income-text">${fmtMoney(r.interestAtYears)}</b></div>
-        ${r.goal > 0 && r.requiredMonthly != null ? `<div class="divider"></div><div class="kv"><span>Para llegar a ${fmtMoney(r.goal)} en ese plazo necesitas</span><b>${fmtMoney(r.requiredMonthly)}/mes</b></div>` : ''}
-      </div>`;
+      planRows.push(`<div class="settings-kv-row"><span>En ${C.esc(String(r.years).replace('.', ','))} año${r.years === 1 ? '' : 's'} tendrías</span><b>${fmtMoney(r.futureAtYears)}</b></div>`);
+      planRows.push(`<div class="settings-kv-row"><span>${I.tr('De tu bolsillo')}</span><b>${fmtMoney(r.contributionsAtYears)}</b></div>`);
+      planRows.push(`<div class="settings-kv-row"><span>${I.tr('Intereses generados')}</span><b style="color:var(--income)">${fmtMoney(r.interestAtYears)}</b></div>`);
+      if (r.goal > 0 && r.requiredMonthly != null) planRows.push(`<div class="settings-kv-row"><span>Para llegar a ${fmtMoney(r.goal)} en ese plazo</span><b>${fmtMoney(r.requiredMonthly)}/mes</b></div>`);
     }
+    let html = `<div class="settings-section-title">${I.tr('Resultado')}</div>
+      <div class="settings-hero">
+        <span class="settings-hero-label">${C.esc(mainLabel)}</span>
+        <b class="settings-hero-value" style="color:var(--primary)">${C.esc(mainValue)}</b>
+        ${sub ? `<span class="settings-hero-sub">${C.esc(sub)}</span>` : ''}
+      </div>`;
+    if (goalRows.length) html += `<div class="settings-section-title">${I.tr('Hasta la meta')}</div><div class="settings-list">${goalRows.join('')}</div>`;
+    if (planRows.length) html += `<div class="settings-section-title">${I.tr('Simulación')}</div><div class="settings-list">${planRows.join('')}</div>`;
     box.innerHTML = html;
     I.translateDom(box);
   }
@@ -1146,108 +1442,119 @@
     const invMonth = ui.invMonth || C.todayISO().slice(0, 7);
     const monthInvTxs = allInvTxs.filter(t => C.monthOf(t.date) === invMonth);
     const invTxs = ui.invFilter === 'all' ? monthInvTxs : monthInvTxs.filter(t => C.investmentTxKind(state, t) === ui.invFilter);
+    const signMoney = (v) => `${v > 0 ? '+' : ''}${fmtMoney(v)}`;
+    const colorVar = (v) => v >= 0 ? 'var(--income)' : 'var(--expense)';
+
     if (!inv.positions.length && !allInvTxs.length) {
-      return `<div class="card" style="text-align:center;padding:24px 18px">
-        <div style="font-size:40px;margin-bottom:6px">📈</div>
-        <h2 style="font-size:18px">Inversiones</h2>
-        <p class="hint" style="margin:8px 0 16px;line-height:1.55">Conecta tu cuenta de Trade Republic para ver tus posiciones, su valor actual, lo invertido y la ganancia. También descargará tus movimientos con sus descripciones reales.</p>
-        <button class="btn btn-primary btn-block" onclick="${configured ? 'App.syncTradeRepublic()' : 'App.openTrConfigModal()'}">${configured ? 'Sincronizar Trade Republic' : 'Configurar Trade Republic'}</button>
-        <p class="hint" style="margin-top:10px">Conexión directa no oficial, solo lectura. Teléfono, PIN y sesión se guardan cifrados en este móvil.</p>
+      return `<div class="home-empty" style="text-align:left;padding:18px 0">
+        <div style="font-size:28px;margin-bottom:8px">📈</div>
+        <b style="font-size:17px;color:var(--text)">${I.tr('Inversiones')}</b>
+        <p style="margin-top:8px">${I.tr('Conecta tu cuenta de Trade Republic para ver tus posiciones, su valor actual, lo invertido y la ganancia. También descargará tus movimientos con sus descripciones reales.')}</p>
+        <div style="margin-top:14px"><button type="button" class="home-link-btn" style="padding:0" onclick="${configured ? 'App.syncTradeRepublic()' : 'App.openTrConfigModal()'}">${configured ? I.tr('Sincronizar Trade Republic') : I.tr('Configurar Trade Republic')}</button></div>
+        <p class="hint" style="margin-top:12px">${I.tr('Conexión directa no oficial, solo lectura. Teléfono, PIN y sesión se guardan cifrados en este móvil.')}</p>
       </div>`;
     }
+
     const positions = inv.positions.slice().sort((a, b) => (Number(b.marketValue) || 0) - (Number(a.marketValue) || 0));
     const totalValue = Math.max(1, inv.value || 1);
     let html = '';
+
     if (positions.length) {
-      html += `<div class="balance-card" style="background:linear-gradient(145deg,#1e1b4b 0%,#3730a3 60%,#4f46e5 100%);box-shadow:0 12px 28px rgba(49,46,129,.28)">
-        <div class="balance-label">Valor de la cartera</div>
-        <div class="balance-amount">${fmtMoney(inv.value)}</div>
-        <div class="balance-row">
-          <div class="balance-chip"><small>Invertido</small><b>${fmtMoney(inv.invested)}</b></div>
-          <div class="balance-chip"><small>Ganancia / pérdida</small><b>${inv.pnl >= 0 ? '+' : ''}${fmtMoney(inv.pnl)} (${inv.pnlPct >= 0 ? '+' : ''}${String(inv.pnlPct).replace('.', ',')} %)</b></div>
+      html += `<section class="home-balance inv-balance">
+        <div class="home-balance-label">${I.tr('Valor de la cartera')}</div>
+        <div class="home-balance-amount">${fmtMoney(inv.value)}</div>
+        <div class="home-summary move-summary inv-portfolio-summary">
+          <div class="home-summary-item"><span>${I.tr('Invertido')}</span><b>${fmtMoney(inv.invested)}</b></div>
+          <div class="home-summary-item"><span>${I.tr(inv.pnl >= 0 ? 'Ganancia' : 'Pérdida')}</span><b style="color:${colorVar(inv.pnl)}">${inv.pnl >= 0 ? '+' : ''}${fmtMoney(inv.pnl)}</b></div>
+          <div class="home-summary-item"><span>${I.tr('Rentabilidad')}</span><b style="color:${colorVar(inv.pnl)}">${inv.pnlPct >= 0 ? '+' : ''}${String(inv.pnlPct).replace('.', ',')} %</b></div>
         </div>
-      </div>`;
+      </section>`;
     } else {
-      html += `<div class="card" style="text-align:center;padding:16px">
-        <div class="hint" style="margin-bottom:10px">Sin posiciones sincronizadas todavía.</div>
-        <button class="btn btn-sm btn-primary" onclick="${configured ? 'App.syncTradeRepublic()' : 'App.openTrConfigModal()'}">${configured ? 'Sincronizar Trade Republic' : 'Configurar Trade Republic'}</button>
+      html += `<div class="home-empty" style="text-align:left;padding:14px 0">
+        <span>${I.tr('Sin posiciones sincronizadas todavía.')}</span>
+        <div style="margin-top:12px"><button type="button" class="home-link-btn" style="padding:0" onclick="${configured ? 'App.syncTradeRepublic()' : 'App.openTrConfigModal()'}">${configured ? I.tr('Sincronizar Trade Republic') : I.tr('Configurar Trade Republic')}</button></div>
       </div>`;
     }
-    const perf = C.investmentMonthPerformance(state, invMonth);
-    const signMoney = (v) => `${v > 0 ? '+' : ''}${fmtMoney(v)}`;
-    html += `<div class="card inv-month-card" role="button" tabindex="0" aria-label="${I.tr('Ver detalle')}" onclick="App.openInvestmentMonthModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.openInvestmentMonthModal();}">
-      <div class="inv-month-head">
-        <span class="inv-month-month">${C.esc(monthLabel(perf.month))}</span>
-        <span class="inv-month-more">${icon('chevron')}</span>
-      </div>
-      <div class="inv-month-main">
-        <span>${I.tr('Resultado del mes')}</span>
-        <b style="color:${perf.result >= 0 ? '#16a34a' : '#dc2626'}">${signMoney(perf.result)}</b>
-      </div>
-    </div>`;
+
     if (positions.length) {
-      html += `<div class="section-head">
-        <h2>Posiciones <span class="hint" style="font-weight:500">· ${positions.length}</span></h2>
-        <button class="link-btn" onclick="App.syncTradeRepublic()">${icon('refresh')} Sincronizar</button>
-      </div>`;
-      html += `<div class="card" style="padding:0 16px">`;
-      positions.forEach((p, idx) => {
+      html += `<div class="home-section-head"><h2>${I.tr('Posiciones')}</h2><button type="button" class="home-link-btn" onclick="App.syncTradeRepublic()">${I.tr('Sincronizar')}</button></div>`;
+      html += `<div class="positions-list">`;
+      positions.forEach(p => {
         const pnl = C.round2((Number(p.marketValue) || 0) - (Number(p.invested) || 0));
         const pnlPct = (Number(p.invested) || 0) > 0 ? C.round2((pnl / Number(p.invested)) * 100) : 0;
         const weight = Math.max(0, Math.min(100, ((Number(p.marketValue) || 0) / totalValue) * 100));
-        const border = idx < positions.length - 1 ? 'border-bottom:1px solid var(--border);' : '';
         const up = pnl >= 0;
-        html += `<div style="padding:16px 0;${border}">
-          <div class="pos-head">
-            <div style="min-width:0">
-              <div class="pos-name">${C.esc(p.name || p.isin)}</div>
-              <div class="pos-sub">${C.esc(String(p.type || '').toUpperCase())} · ${C.esc(p.isin || '')}</div>
+        const expanded = ui.expandedPositionId === p.id;
+        html += `<div class="position-block ${expanded ? 'focus-position' : ''}">
+          <button type="button" class="position-row" onclick="App.togglePosition('${C.esc(p.id)}')">
+            <span class="position-ico">${icon('chart')}</span>
+            <span class="position-name">${C.esc(p.name || p.isin)}</span>
+            <span class="position-value">${fmtMoney(p.marketValue)}</span>
+            <span class="position-pct ${up ? 'up' : 'down'}">${up ? '+' : ''}${String(pnlPct).replace('.', ',')} %</span>
+          </button>
+          ${expanded ? `<div class="position-detail">
+            <div class="position-detail-head">
+              <div class="position-detail-sub">${C.esc(String(p.type || '').toUpperCase())} · ${C.esc(p.isin || '')}</div>
+              <div class="position-detail-pnl" style="color:${colorVar(pnl)}">${signMoney(pnl)}</div>
             </div>
-            <div class="pos-value">
-              <b>${fmtMoney(p.marketValue)}</b>
-              <span class="pos-change ${up ? '' : 'down'}">${up ? '+' : ''}${fmtMoney(pnl)} · ${up ? '+' : ''}${String(pnlPct).replace('.', ',')} %</span>
+            <div class="pos-metrics">
+              <div class="pos-metric"><small>${I.tr('Cantidad')}</small><b>${C.esc(String(p.quantity))}</b></div>
+              <div class="pos-metric"><small>${I.tr('Precio medio')}</small><b>${fmtMoney(p.averageBuyIn)}</b></div>
+              <div class="pos-metric"><small>${I.tr('Precio actual')}</small><b>${fmtMoney(p.price)}</b></div>
+              <div class="pos-metric"><small>${I.tr('Invertido')}</small><b>${fmtMoney(p.invested)}</b></div>
             </div>
-          </div>
-          <div class="pos-metrics">
-            <div class="pos-metric"><small>${I.tr('Cantidad')}</small><b>${C.esc(String(p.quantity))}</b></div>
-            <div class="pos-metric"><small>${I.tr('Precio medio')}</small><b>${fmtMoney(p.averageBuyIn)}</b></div>
-            <div class="pos-metric"><small>${I.tr('Precio actual')}</small><b>${fmtMoney(p.price)}</b></div>
-            <div class="pos-metric"><small>${I.tr('Invertido')}</small><b>${fmtMoney(p.invested)}</b></div>
-          </div>
-          <div class="pos-weight">
-            <div class="pos-weight-head"><span>${I.tr('Peso en cartera')}</span><b>${weight.toFixed(1).replace('.', ',')} %</b></div>
-            <div class="bar" style="height:5px"><span style="width:${Math.max(weight > 0 ? 2 : 0, weight)}%;background:#4f46e5"></span></div>
-          </div>
+            ${positions.length > 1 ? `<div class="pos-weight">
+              <div class="pos-weight-head"><span>${I.tr('Peso en cartera')}</span><b>${weight.toFixed(1).replace('.', ',')} %</b></div>
+              <div class="bar" style="height:5px"><span style="width:${Math.max(weight > 0 ? 2 : 0, weight)}%;background:var(--primary)"></span></div>
+            </div>` : ''}
+          </div>` : ''}
         </div>`;
       });
       html += `</div>`;
+      if (ui.expandedPositionId && positions.some(p => p.id === ui.expandedPositionId)) {
+        html += `<div class="group-focus-backdrop" onclick="App.collapsePosition()"></div>`;
+      }
     }
-    html += `<div class="section-head">
-      <h2>Movimientos de inversión <span class="hint" style="font-weight:500">· ${invTxs.length}</span></h2>
+
+    const perf = C.investmentMonthPerformance(state, invMonth);
+    html += `<div class="home-section-head"><h2>${I.tr('Movimientos')}</h2></div>`;
+    html += `<div class="move-month-nav">
+      <button type="button" class="move-month-btn" aria-label="${I.tr('Anterior')}" onclick="App.shiftInvMonth(-1)">${icon('back')}</button>
+      <b>${C.esc(monthLabel(invMonth))}</b>
+      <button type="button" class="move-month-btn" aria-label="${I.tr('Siguiente')}" onclick="App.shiftInvMonth(1)">${icon('chevron')}</button>
     </div>`;
-    html += `<div class="month-nav">
-      <button class="icon-btn" onclick="App.shiftInvMonth(-1)">${icon('back')}</button>
-      <b>${monthLabel(invMonth)}</b>
-      <button class="icon-btn" onclick="App.shiftInvMonth(1)">${icon('chevron')}</button>
-    </div>`;
-    html += `<div class="chip-row">
+    html += `<button type="button" class="home-summary move-summary inv-month-summary" aria-label="${I.tr('Ver detalle')}" onclick="App.openInvestmentMonthModal()">
+      <div class="home-summary-item"><span>${I.tr('Invertido')}</span><b>${fmtMoney(perf.invested)}</b></div>
+      <div class="home-summary-item"><span>${I.tr('Vendido')}</span><b>${fmtMoney(perf.sold)}</b></div>
+      <div class="home-summary-item"><span>${I.tr('Resultado')}</span><b style="color:${colorVar(perf.result)}">${signMoney(perf.result)}</b></div>
+    </button>`;
+    html += `<div class="move-filter-row"><div class="move-tabs">
       ${[['all', 'Todos'], ['interest', 'Intereses'], ['purchase', 'Compras'], ['sale', 'Ventas']].map(([k, l]) =>
-        `<button class="chip ${ui.invFilter === k ? 'active' : ''}" onclick="App.setInvFilter('${k}')">${l}</button>`).join('')}
-    </div>`;
+        `<button type="button" class="move-tab ${ui.invFilter === k ? 'active' : ''}" onclick="App.setInvFilter('${k}')">${I.tr(l)}</button>`).join('')}
+    </div></div>`;
     if (!invTxs.length) {
-      html += `<div class="card empty">${allInvTxs.length ? 'No hay movimientos con este filtro.' : 'Sin movimientos de inversión todavía.'}</div>`;
+      html += `<div class="move-empty">${allInvTxs.length ? I.tr('No hay movimientos con este filtro.') : I.tr('Sin movimientos de inversión todavía.')}</div>`;
     } else {
-      html += renderGroupedTxHtml(invTxs);
+      html += renderMovementsListHtml(invTxs, null);
     }
-    html += `<div class="hint" style="text-align:center;margin-top:12px">Datos de Trade Republic${tr.lastSyncAt ? ' · última sync: ' + C.esc(new Date(tr.lastSyncAt).toLocaleString(I.locale())) : ''}</div>`;
     return html;
+  }
+  function togglePosition(id) {
+    if (!id) return;
+    ui.expandedPositionId = ui.expandedPositionId === id ? null : id;
+    renderApp();
+  }
+  function collapsePosition() {
+    if (!ui.expandedPositionId) return;
+    ui.expandedPositionId = null;
+    renderApp();
   }
   function openInvestmentMonthModal() {
     const invMonth = ui.invMonth || C.todayISO().slice(0, 7);
     const perf = C.investmentMonthPerformance(state, invMonth);
     const signMoney = (v) => `${v > 0 ? '+' : ''}${fmtMoney(v)}`;
     const isCurrent = invMonth === C.todayISO().slice(0, 7);
-    const color = (v) => v >= 0 ? '#16a34a' : '#dc2626';
+    const color = (v) => v >= 0 ? 'var(--income)' : 'var(--expense)';
     openModal('investmentMonth', `
       <div class="sheet-head"><h2>Balance del mes · ${C.esc(monthLabel(perf.month))}</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <div class="card" style="padding:14px 16px">
@@ -1278,6 +1585,10 @@
     renderApp();
   }
   function openTrConfigModal() {
+    if (screen === 'settings') {
+      ui.settingsEditId = null; ui.bankFocus = null; ui.settingsSection = 'trconfig';
+      closeModal(); renderApp(); window.scrollTo(0, 0); return;
+    }
     const tr = state.tradeRepublic || {};
     openModal('trConfig', `
       <div class="sheet-head"><h2>Trade Republic</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
@@ -1304,6 +1615,10 @@
       if (createdRules > 0) C.applyRulesToTransactions(state);
       await persist();
       closeModal();
+      if (screen === 'settings') {
+        ui.settingsEditId = null; ui.settingsSection = 'bancos';
+        renderApp(); window.scrollTo(0, 0);
+      }
       if (createdRules > 0) toast(`${createdRules} reglas automáticas de Trade Republic creadas`, 'success');
       await syncTradeRepublic();
     } catch (e) { logEvent('error', 'TR config: ' + (e.message || e)); toast(e.message || 'Datos no válidos', 'error'); }
@@ -1320,6 +1635,7 @@
   async function syncTradeRepublic() {
     const tr = state.tradeRepublic || {};
     if (!tr.phone || !tr.pin) { openTrConfigModal(); return; }
+    if (screen === 'settings') ui.bankFocus = null;
     showTrSyncModal('Preparando conexión con Trade Republic…');
     const setText = (t) => { const el = $('#tr-sync-text'); if (el) el.textContent = I.tr(t); };
     try {
@@ -1358,6 +1674,7 @@
   async function disconnectTr() {
     const ok = await confirmDialog('Desconectar Trade Republic', 'Se borrarán las cookies de sesión de Trade Republic. Los movimientos y posiciones guardados en local se conservan.', 'Desconectar', true);
     if (!ok) return;
+    if (screen === 'settings') ui.bankFocus = null;
     C.trDisconnect(state);
     await persist();
     toast('Trade Republic desconectado');
@@ -1365,212 +1682,548 @@
   }
 
   // ---------- Ajustes ----------
+  function appInfoSafe() {
+    try {
+      if (typeof AndroidBridge !== 'undefined' && AndroidBridge.getAppInfo) return JSON.parse(AndroidBridge.getAppInfo());
+    } catch (e) { /* opcional */ }
+    return {};
+  }
+  const SETTINGS_TITLES = {
+    bancos: 'Bancos y conexiones', tr: 'Trade Republic', banks: 'Bancos y cuentas', accounts: 'Cuentas', categories: 'Categorías',
+    recurring: 'Recurrentes y reglas', security: 'Seguridad', pin: 'Cambiar PIN', data: 'Datos y copias',
+    import: 'Importar extracto', export: 'Exportar CSV', backup: 'Copia de seguridad', restore: 'Restaurar copia',
+    prefs: 'Idioma y moneda', calculators: 'Calculadoras', mortgage: 'Calculadora de hipoteca', savings: 'Calculadora de ahorro',
+    about: 'Registro y acerca de',
+    trconfig: 'Trade Republic', bankconfig: 'Enable Banking', connectbank: 'Añadir banco',
+    accountedit: 'Cuenta', categoryedit: 'Categoría', recurringedit: 'Recurrente', ruleedit: 'Nueva regla',
+    bioenable: 'Activar acceso biométrico', log: 'Registro de actividad'
+  };
+  function settingsSectionTitle(sec) {
+    if (sec === 'accountedit') return I.tr(ui.settingsEditId ? 'Editar cuenta' : 'Nueva cuenta');
+    if (sec === 'categoryedit') return I.tr(ui.settingsEditId ? 'Editar categoría' : 'Nueva categoría');
+    if (sec === 'recurringedit') return I.tr(ui.settingsEditId ? 'Editar recurrente' : 'Nuevo recurrente');
+    return I.tr(SETTINGS_TITLES[sec] || 'Ajustes');
+  }
+  function settingsSectionParent(sec) {
+    if (sec === 'trconfig') return 'bancos';
+    if (sec === 'bankconfig' || sec === 'connectbank') return 'bancos';
+    if (sec === 'accountedit') return 'bancos';
+    if (sec === 'categoryedit') return 'categories';
+    if (sec === 'recurringedit' || sec === 'ruleedit') return 'recurring';
+    if (sec === 'pin' || sec === 'bioenable') return 'security';
+    if (sec === 'log') return 'about';
+    if (['import', 'export', 'backup', 'restore'].includes(sec)) return 'data';
+    if (sec === 'mortgage' || sec === 'savings') return 'calculators';
+    return null;
+  }
+  function openSettingsSection(sec) {
+    if (sec !== 'accountedit' && sec !== 'categoryedit' && sec !== 'recurringedit') ui.settingsEditId = null;
+    closeModal();
+    ui.bankFocus = null;
+    ui.settingsSection = sec;
+    renderApp();
+    window.scrollTo(0, 0);
+  }
+  function openSettingsEdit(sec, id) {
+    ui.settingsEditId = id || null;
+    openSettingsSection(sec);
+  }
+  function closeSettingsSection() {
+    const cur = ui.settingsSection;
+    ui.settingsEditId = null;
+    ui.bankFocus = null;
+    ui.settingsSection = cur ? settingsSectionParent(cur) : null;
+    renderApp();
+    window.scrollTo(0, 0);
+  }
+  function toggleBankFocus(key) {
+    if (!key) return;
+    ui.bankFocus = ui.bankFocus === key ? null : key;
+    renderApp();
+  }
+  function collapseBankFocus() {
+    if (!ui.bankFocus) return;
+    ui.bankFocus = null;
+    renderApp();
+  }
+  function setSettingsCatKind(kind) { ui.settingsCatKind = kind === 'income' ? 'income' : 'expense'; renderApp(); }
+  function setSettingsOrgTab(tab) { ui.settingsOrgTab = tab === 'rules' ? 'rules' : 'recurring'; renderApp(); }
+  async function pickCurrency(code) {
+    if (!C.validCurrency(code)) return;
+    state.settings.currency = code.trim().toUpperCase();
+    await persist();
+    toast('Moneda actualizada', 'success');
+    renderApp();
+  }
   function renderSettings() {
-    const info = (typeof AndroidBridge !== 'undefined' && AndroidBridge.getAppInfo) ? (() => { try { return JSON.parse(AndroidBridge.getAppInfo()); } catch (e) { return {}; } })() : {};
     const b = state.bank || {};
     const connections = b.connections || [];
     const bankConfigured = !!(b.appId && b.privateKeyPem);
-    let html = '';
-
-    // Trade Republic · Inversiones
-    {
+    const tr = state.tradeRepublic || {};
+    const trConfigured = !!(tr.phone && tr.pin);
+    const langName = I.getLang() === 'es' ? 'Español' : 'English';
+    const bankConnSub = `Trade Republic · Enable Banking · ${state.accounts.length} ${I.tr(state.accounts.length === 1 ? 'cuenta' : 'cuentas')}`;
+    const catSub = `${state.categories.length} ${I.tr('categorías')}`;
+    const orgSub = `${state.recurring.length} ${I.tr('recurrentes')} · ${state.rules.length} ${I.tr('reglas')}`;
+    const info = appInfoSafe();
+    const row = (sec, ico, title, sub) => `<button type="button" class="settings-row" onclick="App.openSettingsSection('${sec}')">
+      <span class="settings-row-ico">${ico}</span>
+      <span class="settings-row-main"><span class="settings-row-title">${C.esc(title)}</span>${sub ? `<span class="settings-row-sub">${C.esc(sub)}</span>` : ''}</span>
+      <span class="settings-row-chevron">${icon('chevron')}</span>
+    </button>`;
+    return `<div class="settings-v2">
+      <div class="settings-section-title">${I.tr('Bancos')}</div>
+      <div class="settings-list">
+        ${row('bancos', icon('bank'), I.tr('Bancos y conexiones'), bankConnSub)}
+      </div>
+      <div class="settings-section-title">${I.tr('Organización')}</div>
+      <div class="settings-list">
+        ${row('categories', catIcon('tag', 19), I.tr('Categorías'), catSub)}
+        ${row('recurring', icon('swap'), I.tr('Recurrentes y reglas'), orgSub)}
+      </div>
+      <div class="settings-section-title">${I.tr('Seguridad')}</div>
+      <div class="settings-list">
+        ${row('security', icon('shield'), I.tr('Seguridad'), I.tr('Biometría · PIN · Bloqueo'))}
+      </div>
+      <div class="settings-section-title">${I.tr('Datos')}</div>
+      <div class="settings-list">
+        ${row('data', catIcon('box', 19), I.tr('Datos y copias'), I.tr('Importar, exportar y copias de seguridad'))}
+      </div>
+      <div class="settings-section-title">${I.tr('Preferencias')}</div>
+      <div class="settings-list">
+        ${row('prefs', icon('globe'), I.tr('Idioma y moneda'), `${langName} · ${currency()}`)}
+      </div>
+      <div class="settings-section-title">${I.tr('Más')}</div>
+      <div class="settings-list">
+        ${row('calculators', icon('calculator'), I.tr('Calculadoras'), I.tr('Hipoteca y ahorro'))}
+        ${row('about', icon('info'), I.tr('Registro y acerca de'), `${I.tr('Actividad')} · ${I.tr('Versión')} ${C.esc(info.version || '1.5.4')}`)}
+      </div>
+    </div>`;
+  }
+  function renderSettingsSection(sec) {
+    const b = state.bank || {};
+    const connections = b.connections || [];
+    const bankConfigured = !!(b.appId && b.privateKeyPem);
+    if (sec === 'bancos' || sec === 'tr' || sec === 'banks' || sec === 'accounts') {
       const tr = state.tradeRepublic || {};
       const inv = C.summarizeInvestments(state);
-      const configured = !!(tr.phone && tr.pin);
-      html += `<div class="settings-group"><h3>Trade Republic · Inversiones</h3><div class="card">
-        <div style="display:flex;gap:12px;align-items:center">
-          <div class="row-icon" style="background:#eef2ff">📈</div>
-          <div class="row-main"><div class="row-title">${configured ? 'Trade Republic configurado' : 'Conecta Trade Republic'}</div>
-          <div class="row-sub">${configured ? (tr.lastSyncAt ? `Última sync: ${C.esc(new Date(tr.lastSyncAt).toLocaleString(I.locale()))}` : 'Sin sincronizar todavía') : 'Conexión directa no oficial · solo lectura'}</div></div>
-        </div>
-        ${configured ? `<p class="hint" style="margin:10px 0">Cuenta: ${C.esc(tr.phone)} · ${inv.count} posición${inv.count === 1 ? '' : 'es'} · cartera ${fmtMoney(inv.value)}</p>
-          <div class="inline-actions">
-            <button class="btn btn-sm btn-primary" onclick="App.syncTradeRepublic()">${icon('refresh')} Sincronizar</button>
-            <button class="btn btn-sm" onclick="App.openTrConfigModal()">Editar</button>
-            <button class="btn btn-sm btn-danger" onclick="App.disconnectTr()">Desconectar</button>
-          </div>` : `<p class="hint" style="margin:10px 0">Usa tu teléfono y PIN de Trade Republic y confirma el acceso en su app. Descarga movimientos con su descripción real y tu cartera de inversiones. Si tenías Trade Republic por Enable Banking, desconéctalo para no duplicar.</p>
-          <div class="form-actions"><button class="btn btn-primary" onclick="App.openTrConfigModal()">Configurar Trade Republic</button></div>`}
-      </div></div>`;
-    }
+      const trConfigured = !!(tr.phone && tr.pin);
+      const focus = ui.bankFocus || null;
+      const focusClass = (key) => focus === key ? ' focus-bank' : '';
+      let html = `<div class="settings-page">`;
 
-    html += `<div class="settings-group"><h3>Banco · Enable Banking</h3>`;
-    if (!bankConfigured) {
-      html += `<div class="card">
-        <div style="display:flex;gap:12px;align-items:center">
-          <div class="row-icon">${icon('bank')}</div>
-          <div class="row-main"><div class="row-title">Conecta tus bancos europeos</div><div class="row-sub">Open Banking PSD2 · solo lectura</div></div>
-        </div>
-        <p class="hint" style="margin:12px 0">Para leer tus movimientos necesitas tu propia aplicación de Enable Banking (gratuita en modo restringido). Configúrala una vez y sincroniza cuando quieras.</p>
-        <div class="form-actions"><button class="btn btn-primary" onclick="App.openBankConfig()">Configurar Enable Banking</button></div>
+      // Trade Republic (sin etiqueta de grupo: la propia fila lo identifica)
+      if (!trConfigured) {
+        html += `<div class="settings-bank-block${focusClass('tr')}">
+          <button type="button" class="settings-row" onclick="App.toggleBankFocus('tr')">
+            <span class="settings-row-ico">${icon('chart')}</span>
+            <span class="settings-row-main"><span class="settings-row-title">Trade Republic</span><span class="settings-row-sub">${I.tr('Sin conectar')} · ${I.tr('solo lectura')}</span></span>
+          </button>
+        </div>`;
+      } else {
+        html += `<div class="settings-bank-block${focusClass('tr')}">
+          <button type="button" class="settings-row" onclick="App.toggleBankFocus('tr')">
+            <span class="settings-row-ico">${icon('chart')}</span>
+            <span class="settings-row-main"><span class="settings-row-title">Trade Republic</span><span class="settings-row-sub">${I.tr('Conectado')}${tr.lastSyncAt ? ` · ${I.tr('Última sync')}: ${C.esc(new Date(tr.lastSyncAt).toLocaleString(I.locale()))}` : ` · ${I.tr('Sin sincronizar todavía')}`}</span></span>
+          </button>
+        </div>`;
+      }
+
+      // Enable Banking: label agrupador con Añadir
+      html += `<div class="settings-label-row">
+        <span class="settings-section-title">Enable Banking</span>
+        <button type="button" class="settings-link-btn" onclick="App.openConnectBank()">${I.tr('Añadir')}</button>
       </div>`;
-    } else {
-      html += `<div class="card">
-        <div style="display:flex;align-items:center;gap:12px">
-          <div class="row-icon" style="background:#e7f6f1">${icon('bank')}</div>
-          <div class="row-main"><div class="row-title">Enable Banking configurado</div><div class="row-sub"><span data-no-i18n>App ID:</span> ${C.esc(String(b.appId).slice(0, 8))}…· ${I.tr('clave privada cifrada en este móvil')}</div></div>
-        </div>
-        <div class="inline-actions">
-          <button class="btn btn-sm" onclick="App.openBankConfig()">Editar credenciales</button>
-          <button class="btn btn-sm btn-primary" onclick="App.openConnectBank()">${icon('link')} Conectar banco</button>
-        </div>
-      </div>`;
+      if (!bankConfigured) html += `<p class="hint" style="margin:2px 0 10px">${I.tr('Para leer tus movimientos necesitas tu propia aplicación de Enable Banking (gratuita en modo restringido). Configúrala una vez y sincroniza cuando quieras.')}</p>`;
+
+      // Connected banks
       if (connections.length) {
         connections.forEach(conn => {
           const expired = conn.status === 'expired';
           const linked = state.accounts.filter(a => a.bank && a.bank.connectionId === conn.id);
-          html += `<div class="card bank-card" style="margin-top:10px">
-            <div class="bank-head">
-              <div><div class="bank-name">${C.esc(conn.aspspName || conn.bankName || 'Banco')}</div>
-                <div class="bank-meta">${linked.length} cuenta${linked.length === 1 ? '' : 's'} vinculada${linked.length === 1 ? '' : 's'} · ${conn.lastSyncAt ? 'Última sync: ' + new Date(conn.lastSyncAt).toLocaleString(I.locale(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Pendiente de primera sincronización'}</div>
-                ${conn.validUntil ? `<div class="bank-meta">Consentimiento hasta: ${C.esc(String(conn.validUntil).slice(0, 10))}</div>` : ''}
-              </div>
-              <span class="badge ${expired ? 'red' : 'green'}">${expired ? 'Caducada' : 'Activa'}</span>
-            </div>
-            <div class="inline-actions">
-              ${expired
-                ? `<button class="btn btn-sm btn-primary" onclick="App.reconnectBank('${conn.id}')">Reconectar</button>`
-                : `<button class="btn btn-sm btn-primary" onclick="App.syncConnection('${conn.id}')">${icon('refresh')} Sincronizar</button>`}
-              <button class="btn btn-sm" onclick="App.reconnectBank('${conn.id}')">Renovar acceso</button>
-              <button class="btn btn-sm btn-danger" onclick="App.disconnectBank('${conn.id}')">Desconectar</button>
-            </div>
-          </div>`;
+          const key = 'conn:' + conn.id;
+          html += `<button type="button" class="settings-conn settings-bank-block${focusClass(key)}" onclick="App.toggleBankFocus('${key}')">
+            <span class="settings-conn-head">
+              <span class="settings-row-ico">${icon('bank')}</span>
+              <span class="settings-row-main"><span class="settings-row-title">${C.esc(conn.aspspName || conn.bankName || 'Banco')}</span><span class="settings-row-sub">${linked.length} ${I.tr(linked.length === 1 ? 'cuenta vinculada' : 'cuentas vinculadas')}</span></span>
+              ${expired ? `<span class="settings-conn-status red">${I.tr('Caducada')}</span>` : ''}
+            </span>
+            <span class="settings-conn-meta">${conn.lastSyncAt ? I.tr('Última sync') + ': ' + C.esc(new Date(conn.lastSyncAt).toLocaleString(I.locale(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })) : I.tr('Pendiente de primera sincronización')}${conn.validUntil ? `<br>${I.tr('Consentimiento hasta')}: ${C.esc(String(conn.validUntil).slice(0, 10))}` : ''}</span>
+          </button>`;
         });
       } else {
-        html += `<div class="card" style="margin-top:10px"><p class="hint">Aún no hay bancos conectados. Pulsa «Conectar banco» para autorizar el acceso de solo lectura en tu banco.</p></div>`;
+        html += `<div class="home-empty">${I.tr('Aún no hay bancos conectados. Pulsa «Conectar banco» para autorizar el acceso de solo lectura en tu banco.')}</div>`;
       }
+      // Accounts
+      html += `<div class="settings-label-row"><span class="settings-section-title">${I.tr('Cuentas')}</span><button type="button" class="settings-link-btn" onclick="App.openAccountModal()">${I.tr('Añadir')}</button></div>`;
+      if (!state.accounts.length) html += `<div class="home-empty">${I.tr('Sin cuentas. Añade una para empezar.')}</div>`;
+      else {
+        html += `<div class="settings-list">`;
+        state.accounts.forEach(a => {
+          const bal = C.computeAccountBalance(state, a);
+          const iconHtml = a.bank || a.tr ? icon('bank') : catIcon('wallet', 19);
+          const key = 'acc:' + a.id;
+          html += `<button type="button" class="settings-row${focusClass(key)}" onclick="App.toggleBankFocus('${key}')">
+            <span class="settings-row-ico">${iconHtml}</span>
+            <span class="settings-row-main"><span class="settings-row-title">${C.esc(a.name)}</span><span class="settings-row-sub">${C.esc(I.accountType(a.type))}${a.bank && a.bank.mask ? ' · ' + C.esc(a.bank.mask) : ''}</span></span>
+            <span class="settings-row-value">${fmtMoney(bal, a.currency)}</span>
+          </button>`;
+        });
+        html += `</div>`;
+      }
+      // Bottom action bar for the focused block
+      const action = (ic, label, onclick, cls) => `<button type="button" class="group-action-btn ${cls || ''}" onclick="${onclick}">${icon(ic)}<span>${I.tr(label)}</span></button>`;
+      let actions = '';
+      if (focus === 'tr') {
+        if (trConfigured) {
+          actions = action('refresh', 'Sincronizar', 'App.syncTradeRepublic()')
+            + action('edit', 'Editar', 'App.openTrConfigModal()')
+            + action('x', 'Desconectar', 'App.disconnectTr()', 'danger');
+        } else {
+          actions = action('edit', 'Configurar', 'App.openTrConfigModal()');
+        }
+      } else if (focus && focus.indexOf('conn:') === 0) {
+        const conn = connections.find(c => c.id === focus.slice(5));
+        if (conn) {
+          const expired = conn.status === 'expired';
+          actions = action('refresh', expired ? 'Reconectar' : 'Sincronizar', `App.${expired ? 'reconnectBank' : 'syncConnection'}('${conn.id}')`)
+            + action('link', 'Renovar acceso', `App.reconnectBank('${conn.id}')`)
+            + action('x', 'Desconectar', `App.disconnectBank('${conn.id}')`, 'danger');
+        }
+      } else if (focus && focus.indexOf('acc:') === 0) {
+        const acc = state.accounts.find(a => a.id === focus.slice(4));
+        if (acc) actions = action('edit', 'Editar', `App.openAccountModal('${acc.id}')`);
+      }
+      if (actions) {
+        html += `<div class="group-focus-backdrop" onclick="App.collapseBankFocus()"></div>
+        <div class="group-action-bar"><div class="group-action-inner">${actions}</div></div>`;
+      } else if (focus) {
+        ui.bankFocus = null;
+      }
+
+      html += `</div>`;
+      return html;
     }
-    html += `</div>`;
-
-    // Cuentas
-    html += `<div class="settings-group"><h3>Cuentas</h3><div class="card" style="padding:6px 14px">`;
-    if (!state.accounts.length) html += `<div class="empty" style="padding:16px">Sin cuentas. Añade una para empezar.</div>`;
-    state.accounts.forEach(a => {
-      const bal = C.computeAccountBalance(state, a);
-      html += `<button class="row-item" onclick="App.openAccountModal('${a.id}')">
-        <div class="row-icon">${a.bank || a.tr ? icon('bank') : (a.type === 'savings' ? '🐖' : a.type === 'credit_card' ? '💳' : a.type === 'cash' ? '💵' : a.type === 'investment' ? '📈' : '🏦')}</div>
-        <div class="row-main"><div class="row-title">${C.esc(a.name)} ${a.bank ? `<span class="badge green">Banco</span>` : (a.tr ? `<span class="badge green">TR</span>` : '')}</div><div class="row-sub">${C.esc(I.accountType(a.type))}${a.bank && a.bank.mask ? ' · ' + C.esc(a.bank.mask) : ''}</div></div>
-        <b style="font-size:13.5px">${fmtMoney(bal, a.currency)}</b>
-      </button>`;
-    });
-    html += `</div><button class="btn btn-block" style="margin-top:10px" onclick="App.openAccountModal()">${icon('plus')} Añadir cuenta</button></div>`;
-
-    // Categorías
-    html += `<div class="settings-group"><h3>Categorías</h3><div class="card" style="padding:6px 14px;max-height:330px;overflow-y:auto">`;
-    state.categories.forEach(c => {
-      html += `<button class="row-item" onclick="App.openCategoryModal('${c.id}')">
-        <div class="row-icon" style="background:${C.esc(c.color)}22">${c.emoji}</div>
-        <div class="row-main"><div class="row-title">${C.esc(I.catName(c))}</div><div class="row-sub">${c.kind === 'income' ? 'Ingreso' : 'Gasto'}</div></div>
-        <span class="row-chevron">${icon('chevron')}</span>
-      </button>`;
-    });
-    html += `</div><button class="btn btn-block" style="margin-top:10px" onclick="App.openCategoryModal()">${icon('plus')} Añadir categoría</button></div>`;
-
-    // Recurrentes
-    html += `<div class="settings-group"><h3>Movimientos recurrentes</h3><div class="card" style="padding:6px 14px">`;
-    if (!state.recurring.length) html += `<div class="empty" style="padding:14px">Sin recurrentes. Crea nómina, alquiler, suscripciones… y se apuntarán solos.</div>`;
-    state.recurring.forEach(r => {
-      html += `<button class="row-item" onclick="App.openRecurringModal('${r.id}')">
-        <div class="row-icon">${r.type === 'income' ? '💰' : '🔁'}</div>
-        <div class="row-main"><div class="row-title">${C.esc(r.description || 'Recurrente')} ${r.active ? '' : '<span class="badge gray">Pausado</span>'}</div><div class="row-sub">${C.esc(I.frequency(r.frequency || 'monthly'))} · próximo ${fmtDate(r.nextDate)} · ${C.esc(accName(r.accountId))}</div></div>
-        <b style="font-size:13px" class="${r.type === 'income' ? 'income-text' : 'expense-text'}">${fmtMoney(r.amount)}</b>
-      </button>`;
-    });
-    html += `</div><button class="btn btn-block" style="margin-top:10px" onclick="App.openRecurringModal()">${icon('plus')} Añadir recurrente</button></div>`;
-
-    // Reglas
-    html += `<div class="settings-group"><h3>Reglas de categorización</h3><div class="card" style="padding:6px 14px">`;
-    if (!state.rules.length) html += `<div class="empty" style="padding:14px">Crea reglas para que los movimientos importados o sincronizados se categoricen solos.</div>`;
-    state.rules.forEach(r => {
-      html += `<div class="row-item">
-        <div class="row-icon">⚙️</div>
-        <div class="row-main"><div class="row-title">${C.esc(r.value)}</div><div class="row-sub">Si ${r.field === 'payee' ? 'beneficiario' : 'descripción'} ${r.match === 'equals' ? 'es igual a' : 'contiene'} → ${C.esc(catOf(r.categoryId).name)}</div></div>
-        <button class="icon-btn" style="width:34px;height:34px;border:0;background:transparent;color:var(--danger)" onclick="App.deleteRule('${r.id}')">${icon('trash')}</button>
-      </div>`;
-    });
-    html += `</div><div class="form-actions" style="margin-top:10px">
-      <button class="btn btn-primary" onclick="App.applyRulesNow()">${icon('refresh')} Ejecutar reglas</button>
-      <button class="btn" onclick="App.openRuleModal()">${icon('plus')} Añadir regla</button>
-    </div></div>`;
-
-    // Importar / exportar
-    html += `<div class="settings-group"><h3>Importar y exportar</h3><div class="card">
-      <div class="inline-actions" style="margin-top:0">
-        <button class="btn btn-sm" onclick="App.openImport()">${icon('upload')} Importar CSV / OFX</button>
-        <button class="btn btn-sm" onclick="App.exportCSV()">${icon('download')} Exportar CSV</button>
-      </div>
-      <div class="divider"></div>
-      <div class="inline-actions" style="margin-top:0">
-        <button class="btn btn-sm" onclick="App.openBackup()">${icon('shield')} Copia de seguridad</button>
-        <button class="btn btn-sm" onclick="App.openRestore()">${icon('refresh')} Restaurar copia</button>
-      </div>
-      <p class="hint" style="margin-top:10px">La copia de seguridad se cifra con la contraseña que elijas. El CSV se exporta en claro: guárdalo con cuidado.</p>
-      ${state.meta && state.meta.lastBackup ? `<p class="hint" style="margin-top:4px">Última copia: ${C.esc(new Date(state.meta.lastBackup).toLocaleString(I.locale()))}</p>` : ''}
-    </div></div>`;
-
-    // Idioma
-    {
-      const curLang = I.getLang();
-      html += `<div class="settings-group"><h3>Idioma</h3><div class="card">
-        <div class="seg" data-no-i18n>
-          <button type="button" class="${curLang === 'es' ? 'active' : ''}" onclick="App.setLanguage('es')">Español</button>
-          <button type="button" class="${curLang === 'en' ? 'active' : ''}" onclick="App.setLanguage('en')">English</button>
+    if (sec === 'categories') {
+      const kind = ui.settingsCatKind === 'income' ? 'income' : 'expense';
+      const cats = state.categories.filter(c => c.kind === kind);
+      return `<div class="settings-page">
+        <div class="move-filter-row" style="padding-top:0;margin-bottom:6px">
+          <div class="move-tabs">
+            <button type="button" class="move-tab ${kind === 'expense' ? 'active' : ''}" onclick="App.setSettingsCatKind('expense')">${I.tr('Gastos')}</button>
+            <button type="button" class="move-tab ${kind === 'income' ? 'active' : ''}" onclick="App.setSettingsCatKind('income')">${I.tr('Ingresos')}</button>
+          </div>
+          <button type="button" class="home-link-btn" onclick="App.openCategoryModal()">${I.tr('Añadir')}</button>
         </div>
-      </div></div>`;
+        <div class="settings-list">${cats.map(c => `<button type="button" class="settings-row" onclick="App.openCategoryModal('${c.id}')">
+          <span class="settings-row-ico">${catIcon(c, 19)}</span>
+          <span class="settings-row-main"><span class="settings-row-title">${C.esc(I.catName(c))}</span></span>
+          <span class="settings-row-chevron">${icon('chevron')}</span>
+        </button>`).join('')}</div>
+      </div>`;
     }
-
-    // Calculadoras
-    html += `<div class="settings-group"><h3>Calculadoras</h3><div class="card" style="padding:6px 14px">
-      <button class="row-item" onclick="App.openMortgageCalc()">
-        <div class="row-icon" style="background:#eef4ff">🏠</div>
-        <div class="row-main"><div class="row-title">Calculadora de hipoteca</div><div class="row-sub">Cuota mensual, intereses y dinero inicial</div></div>
-        <span class="row-chevron">${icon('chevron')}</span>
-      </button>
-      <button class="row-item" onclick="App.openSavingsCalc()">
-        <div class="row-icon" style="background:#fff4e0">🐖</div>
-        <div class="row-main"><div class="row-title">Calculadora de ahorro</div><div class="row-sub">Cuánto tardarás en llegar a tu meta</div></div>
-        <span class="row-chevron">${icon('chevron')}</span>
-      </button>
-    </div></div>`;
-
-    // Seguridad
-    {
+    if (sec === 'recurring') {
+      const tab = ui.settingsOrgTab === 'rules' ? 'rules' : 'recurring';
+      let html = `<div class="settings-page"><div class="move-filter-row" style="padding-top:0;margin-bottom:6px">
+        <div class="move-tabs">
+          <button type="button" class="move-tab ${tab === 'recurring' ? 'active' : ''}" onclick="App.setSettingsOrgTab('recurring')">${I.tr('Recurrentes')}</button>
+          <button type="button" class="move-tab ${tab === 'rules' ? 'active' : ''}" onclick="App.setSettingsOrgTab('rules')">${I.tr('Reglas')}</button>
+        </div>`;
+      if (tab === 'recurring') html += `<button type="button" class="home-link-btn" onclick="App.openRecurringModal()">${I.tr('Añadir')}</button>`;
+      else html += `<button type="button" class="home-link-btn" onclick="App.openRuleModal()">${I.tr('Añadir')}</button>`;
+      html += `</div>`;
+      if (tab === 'recurring') {
+        if (!state.recurring.length) html += `<div class="home-empty">${I.tr('Sin recurrentes. Crea nómina, alquiler, suscripciones… y se apuntarán solos.')}</div>`;
+        else {
+          html += `<div class="settings-list">`;
+          state.recurring.forEach(r => {
+            html += `<button type="button" class="settings-row" onclick="App.openRecurringModal('${r.id}')">
+              <span class="settings-row-ico">${icon('swap')}</span>
+              <span class="settings-row-main"><span class="settings-row-title">${C.esc(r.description || 'Recurrente')}${r.active ? '' : ` · ${I.tr('Pausado')}`}</span><span class="settings-row-sub">${C.esc(I.frequency(r.frequency || 'monthly'))} · ${fmtDate(r.nextDate)} · ${C.esc(accName(r.accountId))}</span></span>
+              <span class="settings-row-value ${r.type === 'income' ? 'green' : 'red'}">${r.type === 'income' ? '+' : '−'}${fmtMoney(r.amount)}</span>
+              <span class="settings-row-chevron">${icon('chevron')}</span>
+            </button>`;
+          });
+          html += `</div>`;
+        }
+      } else {
+        if (!state.rules.length) html += `<div class="home-empty">${I.tr('Crea reglas para que los movimientos importados o sincronizados se categoricen solos.')}</div>`;
+        else {
+          html += state.rules.map(r => `<div class="settings-rule-row">
+            <div class="settings-rule-main"><div class="settings-rule-title">${C.esc(r.value)}</div><div class="settings-rule-sub">${I.tr('Si')} ${r.field === 'payee' ? I.tr('beneficiario') : I.tr('descripción')} ${r.match === 'equals' ? I.tr('es igual a') : I.tr('contiene')} → ${C.esc(I.catName(catOf(r.categoryId)))}</div></div>
+            <button type="button" class="home-icon-btn" style="width:30px;height:30px;color:var(--expense)" aria-label="${I.tr('Borrar')}" onclick="App.deleteRule('${r.id}')">${icon('trash')}</button>
+          </div>`).join('');
+        }
+      }
+      if (tab === 'rules') html += `<button type="button" class="btn btn-primary btn-block" style="margin-top:18px" onclick="App.applyRulesNow()">${icon('refresh')}<span>${I.tr('Ejecutar todas')}</span></button>`;
+      return html + `</div>`;
+    }
+    if (sec === 'security') {
       const bio = C.biometricStatus();
       const bioRow = bio.available
-        ? `<div class="row-item" style="padding-left:2px;padding-right:2px;border-bottom:0">
-            <div class="row-icon" style="background:#eef2ff">${icon('fingerprint')}</div>
-            <div class="row-main"><div class="row-title">${I.tr('Acceso biométrico')}</div><div class="row-sub">${I.tr(bio.enabled ? 'Huella o rostro activados' : 'Desbloqueo con huella o rostro')}</div></div>
-            <button class="btn btn-sm ${bio.enabled ? 'btn-danger' : 'btn-primary'}" onclick="App.toggleBiometric()">${I.tr(bio.enabled ? 'Desactivar' : 'Activar')}</button>
-          </div>`
-        : `<div class="row-item" style="padding-left:2px;padding-right:2px;border-bottom:0;opacity:.65">
-            <div class="row-icon" style="background:#eef2ff">${icon('fingerprint')}</div>
-            <div class="row-main"><div class="row-title">${I.tr('Acceso biométrico')}</div><div class="row-sub">${I.tr('No disponible en este dispositivo')}</div></div>
-          </div>`;
-      html += `<div class="settings-group"><h3>Seguridad</h3><div class="card" style="padding-top:6px;padding-bottom:6px">
-      ${bioRow}
-      <div class="divider" style="margin:0 0 12px"></div>
-      <div class="inline-actions" style="margin-top:0">
-        <button class="btn btn-sm" onclick="App.openChangePin()">${icon('lock')} Cambiar PIN</button>
-        <button class="btn btn-sm" onclick="App.lock()">${icon('lock')} Bloquear ahora</button>
-      </div>
-      <p class="hint" style="margin-top:10px">${I.tr('Tus datos se guardan cifrados con AES-256-GCM y una clave derivada de tu PIN (PBKDF2-SHA256, 250.000 iteraciones). No permite copias de seguridad de Android y se bloquea sola tras 2 minutos en segundo plano. No hay servidor propio ni cuentas en la nube.')}</p>
-    </div></div>`;
+        ? `<button type="button" class="settings-row" onclick="App.toggleBiometric()">
+            <span class="settings-row-ico">${icon('fingerprint')}</span>
+            <span class="settings-row-main"><span class="settings-row-title">${I.tr('Acceso biométrico')}</span><span class="settings-row-sub">${I.tr(bio.enabled ? 'Huella o rostro activados' : 'Desbloqueo con huella o rostro')}</span></span>
+            <span class="settings-toggle ${bio.enabled ? 'on' : ''}" aria-hidden="true"></span>
+          </button>`
+        : `<div class="settings-row" style="opacity:.6"><span class="settings-row-ico">${icon('fingerprint')}</span><span class="settings-row-main"><span class="settings-row-title">${I.tr('Acceso biométrico')}</span><span class="settings-row-sub">${I.tr('No disponible en este dispositivo')}</span></span></div>`;
+      return `<div class="settings-page"><div class="settings-list">
+        ${bioRow}
+        <button type="button" class="settings-row" onclick="App.openSettingsSection('pin')">
+          <span class="settings-row-ico">${icon('lock')}</span>
+          <span class="settings-row-main"><span class="settings-row-title">${I.tr('Cambiar PIN')}</span></span>
+          <span class="settings-row-chevron">${icon('chevron')}</span>
+        </button>
+      </div></div>`;
     }
-    // Registro de actividad
-    html += `<div class="settings-group"><h3>Registro de actividad</h3><div class="card">
-      <p class="hint" style="margin-bottom:10px">Guarda los últimos avisos y errores (por ejemplo de Trade Republic) para poder revisarlos o copiarlos.</p>
-      <button class="btn btn-block" onclick="App.openLog()">Ver registro</button>
-    </div></div>`;
-
-    // Acerca de
-    html += `<div class="settings-group"><h3>Acerca de</h3><div class="card">
-      <div class="kv"><span>Versión</span><span>Securo Local ${C.esc(info.version || '1.0.0')}</span></div>
-      <div class="kv"><span>Almacenamiento</span><span>Solo en este dispositivo</span></div>
-      <div class="kv"><span>Banco</span><span>Enable Banking (PSD2, solo lectura)</span></div>
-      <div class="kv"><span>Moneda</span><span>${C.esc(currency())}</span></div>
-      <div class="inline-actions"><button class="btn btn-sm" onclick="App.openCurrency()">Cambiar moneda</button></div>
-      <p class="hint" style="margin-top:10px">Proyecto local inspirado en el gestor de finanzas open source Securo. No es la app oficial. Sin servidor desplegado: todo el backend vive dentro de esta APK y tus datos nunca salen del móvil salvo cuando tú sincronizas con tu banco a través de Enable Banking.</p>
-    </div></div>`;
-    return html;
+    if (sec === 'pin') {
+      return `<div class="settings-page"><form class="settings-form" onsubmit="App.saveNewPin(event)">
+        ${field('Nuevo PIN (6 dígitos)', `<input class="input" id="new-pin" type="password" inputmode="numeric" maxlength="6" pattern="\\d{6}" required autocomplete="new-password">`)}
+        ${field('Repite el nuevo PIN', `<input class="input" id="new-pin2" type="password" inputmode="numeric" maxlength="6" pattern="\\d{6}" required autocomplete="new-password">`)}
+        <p class="hint" style="margin-bottom:14px">${I.tr('Los datos se vuelven a cifrar con el nuevo PIN. No se puede recuperar si lo olvidas.')}</p>
+        <button type="submit" class="btn btn-primary btn-block">${I.tr('Cambiar PIN')}</button>
+      </form></div>`;
+    }
+    if (sec === 'data') {
+      return `<div class="settings-page"><div class="settings-list">
+        <button type="button" class="settings-row" onclick="App.openSettingsSection('import')"><span class="settings-row-ico">${icon('upload')}</span><span class="settings-row-main"><span class="settings-row-title">${I.tr('Importar CSV / OFX')}</span><span class="settings-row-sub">${I.tr('Desde un archivo del móvil')}</span></span><span class="settings-row-chevron">${icon('chevron')}</span></button>
+        <button type="button" class="settings-row" onclick="App.openSettingsSection('export')"><span class="settings-row-ico">${icon('download')}</span><span class="settings-row-main"><span class="settings-row-title">${I.tr('Exportar CSV')}</span><span class="settings-row-sub">${I.tr('En claro, para hojas de cálculo')}</span></span><span class="settings-row-chevron">${icon('chevron')}</span></button>
+        <button type="button" class="settings-row" onclick="App.openSettingsSection('backup')"><span class="settings-row-ico">${icon('shield')}</span><span class="settings-row-main"><span class="settings-row-title">${I.tr('Copia de seguridad')}</span><span class="settings-row-sub">${state.meta && state.meta.lastBackup ? `${I.tr('Última copia')}: ${C.esc(new Date(state.meta.lastBackup).toLocaleDateString(I.locale()))}` : I.tr('Cifrada con contraseña')}</span></span><span class="settings-row-chevron">${icon('chevron')}</span></button>
+        <button type="button" class="settings-row" onclick="App.openSettingsSection('restore')"><span class="settings-row-ico">${icon('refresh')}</span><span class="settings-row-main"><span class="settings-row-title">${I.tr('Restaurar copia')}</span><span class="settings-row-sub">${I.tr('Archivo .securobak')}</span></span><span class="settings-row-chevron">${icon('chevron')}</span></button>
+      </div></div>`;
+    }
+    if (sec === 'import') {
+      const accs = accountOptions();
+      if (!accs.length) return `<div class="settings-page"><div class="home-empty">${I.tr('Añade primero una cuenta')}<div style="margin-top:14px"><button type="button" class="home-link-btn" style="padding-left:0" onclick="App.openAccountModal()">${I.tr('Añadir cuenta')}</button></div></div></div>`;
+      return `<div class="settings-page"><form class="settings-form" onsubmit="App.doImport(event)">
+        ${field('Cuenta de destino', selectHtml('imp-account', accs, accs[0].value))}
+        ${field('Archivo CSV, OFX o QFX', `<input class="input" id="imp-file" type="file" accept=".csv,.ofx,.qfx,.txt,text/csv,text/plain" required style="padding:10px">`)}
+        <p class="hint" style="margin-bottom:14px">${I.tr('CSV: detecta columnas de fecha, concepto e importe (admite coma decimal y punto y coma). OFX/QFX: importa los bloques de movimientos. Los duplicados se omiten.')}</p>
+        <button type="submit" class="btn btn-primary btn-block">${I.tr('Importar')}</button>
+      </form></div>`;
+    }
+    if (sec === 'export') {
+      return `<div class="settings-page"><p class="hint" style="line-height:1.6">${I.tr('Se exportan todos los movimientos, cuentas y categorías en un CSV legible. El archivo se guarda en claro en Descargas: guárdalo con cuidado.')}</p><div style="margin-top:16px"><button type="button" class="btn btn-primary btn-block" onclick="App.exportCSV()">${I.tr('Exportar CSV')}</button></div></div>`;
+    }
+    if (sec === 'backup') {
+      return `<div class="settings-page"><form class="settings-form" onsubmit="App.doBackup(event)">
+        ${field('Contraseña de la copia', `<input class="input" id="bk-pass" type="password" minlength="6" required autocomplete="new-password">`)}
+        ${field('Repite la contraseña', `<input class="input" id="bk-pass2" type="password" minlength="6" required autocomplete="new-password">`)}
+        <p class="hint" style="margin-bottom:14px">${I.tr('El archivo se cifra con AES-256-GCM usando esta contraseña (puede ser distinta de tu PIN). Sin ella no se puede restaurar.')}</p>
+        <button type="submit" class="btn btn-primary btn-block">${I.tr('Crear copia')}</button>
+      </form></div>`;
+    }
+    if (sec === 'restore') {
+      return `<div class="settings-page"><form class="settings-form" onsubmit="App.doRestore(event)">
+        ${field('Archivo de copia (.securobak)', `<input class="input" id="rs-file" type="file" accept="*/*" required style="padding:10px">`)}
+        ${field('Contraseña de la copia', `<input class="input" id="rs-pass" type="password" required autocomplete="off">`)}
+        <p class="hint" style="margin-bottom:14px">${I.tr('Al restaurar se sustituirán todos los datos actuales por los de la copia. El PIN actual se mantiene.')}</p>
+        <button type="submit" class="btn btn-primary btn-block">${I.tr('Restaurar')}</button>
+      </form></div>`;
+    }
+    if (sec === 'prefs') {
+      const curLang = I.getLang();
+      return `<div class="settings-page">
+        <div class="settings-section-title">${I.tr('Idioma')}</div>
+        <div class="settings-list">
+          <button type="button" class="settings-row" onclick="App.setLanguage('es')"><span class="settings-row-ico">${icon('globe')}</span><span class="settings-row-main"><span class="settings-row-title">Español</span></span>${curLang === 'es' ? `<span class="settings-row-chevron" style="color:var(--primary)">${icon('check')}</span>` : ''}</button>
+          <button type="button" class="settings-row" onclick="App.setLanguage('en')"><span class="settings-row-ico">${icon('globe')}</span><span class="settings-row-main"><span class="settings-row-title">English</span></span>${curLang === 'en' ? `<span class="settings-row-chevron" style="color:var(--primary)">${icon('check')}</span>` : ''}</button>
+        </div>
+        <div class="settings-section-title">${I.tr('Moneda')}</div>
+        <div class="settings-list">
+          ${C.CURRENCIES.map(code => `<button type="button" class="settings-row" onclick="App.pickCurrency('${code}')"><span class="settings-row-ico">${icon('wallet')}</span><span class="settings-row-main"><span class="settings-row-title">${C.esc(code)}</span></span>${currency() === code ? `<span class="settings-row-chevron" style="color:var(--primary)">${icon('check')}</span>` : ''}</button>`).join('')}
+        </div>
+      </div>`;
+    }
+    if (sec === 'calculators') {
+      return `<div class="settings-page"><div class="settings-list">
+        <button type="button" class="settings-row" onclick="App.openSettingsSection('mortgage')"><span class="settings-row-ico">${icon('calculator')}</span><span class="settings-row-main"><span class="settings-row-title">${I.tr('Calculadora de hipoteca')}</span><span class="settings-row-sub">${I.tr('Cuota mensual, intereses y dinero inicial')}</span></span><span class="settings-row-chevron">${icon('chevron')}</span></button>
+        <button type="button" class="settings-row" onclick="App.openSettingsSection('savings')"><span class="settings-row-ico">${icon('calculator')}</span><span class="settings-row-main"><span class="settings-row-title">${I.tr('Calculadora de ahorro')}</span><span class="settings-row-sub">${I.tr('Cuánto tardarás en llegar a tu meta')}</span></span><span class="settings-row-chevron">${icon('chevron')}</span></button>
+      </div></div>`;
+    }
+    if (sec === 'mortgage') {
+      return `<div class="settings-page"><form class="settings-form" onsubmit="return false">
+        ${field('Precio de la vivienda', `<input class="input" id="mc-price" type="text" inputmode="decimal" value="200000" oninput="App.calcMortgage()">`)}
+        <div class="grid2">
+          ${field('Entrada (%)', `<input class="input" id="mc-down" type="text" inputmode="decimal" value="20" oninput="App.calcMortgage()">`)}
+          ${field('Gastos de compra (%)', `<input class="input" id="mc-costs" type="text" inputmode="decimal" value="10" oninput="App.calcMortgage()">`)}
+        </div>
+        <div class="settings-section-title">${I.tr('Financiación')}</div>
+        <div class="grid2">
+          ${field('Plazo (años)', `<input class="input" id="mc-years" type="text" inputmode="decimal" value="30" oninput="App.calcMortgage()">`)}
+          ${field('Interés anual (%)', `<input class="input" id="mc-rate" type="text" inputmode="decimal" value="2,5" oninput="App.calcMortgage()">`)}
+        </div>
+      </form><div id="mc-results"></div></div>`;
+    }
+    if (sec === 'savings') {
+      return `<div class="settings-page"><form class="settings-form" onsubmit="return false">
+        <div class="grid2">
+          ${field('Meta de ahorro', `<input class="input" id="ms-goal" type="text" inputmode="decimal" value="10000" oninput="App.calcSavings()">`)}
+          ${field('Ya ahorrado', `<input class="input" id="ms-initial" type="text" inputmode="decimal" value="0" oninput="App.calcSavings()">`)}
+        </div>
+        <div class="settings-section-title">${I.tr('Plan mensual')}</div>
+        <div class="grid2">
+          ${field('Aportación mensual', `<input class="input" id="ms-monthly" type="text" inputmode="decimal" value="200" oninput="App.calcSavings()">`)}
+          ${field('Rentabilidad anual (%)', `<input class="input" id="ms-rate" type="text" inputmode="decimal" value="2" oninput="App.calcSavings()">`)}
+        </div>
+        ${field('Plazo en años (opcional)', `<input class="input" id="ms-years" type="text" inputmode="decimal" value="5" oninput="App.calcSavings()">`)}
+      </form><div id="ms-results"></div></div>`;
+    }
+    if (sec === 'about') {
+      const info = appInfoSafe();
+      return `<div class="settings-page">
+        <div class="settings-section-title">${I.tr('Registro de actividad')}</div>
+        <div class="settings-list">
+          <button type="button" class="settings-row" onclick="App.openLog()"><span class="settings-row-ico">${icon('info')}</span><span class="settings-row-main"><span class="settings-row-title">${I.tr('Ver registro de actividad')}</span><span class="settings-row-sub">${I.tr('Guarda los últimos avisos y errores (por ejemplo de Trade Republic) para poder revisarlos o copiarlos.')}</span></span><span class="settings-row-chevron">${icon('chevron')}</span></button>
+        </div>
+        <div class="settings-section-title">${I.tr('Acerca de')}</div>
+        <div class="settings-list">
+          <div class="settings-kv-row"><span>${I.tr('Versión')}</span><b>Securo Local ${C.esc(info.version || '1.5.4')}</b></div>
+          <div class="settings-kv-row"><span>${I.tr('Almacenamiento')}</span><b>${I.tr('Solo en este dispositivo')}</b></div>
+          <div class="settings-kv-row"><span>${I.tr('Banco')}</span><b>Enable Banking (PSD2)</b></div>
+          <div class="settings-kv-row"><span>${I.tr('Licencia')}</span><b>AGPL-3.0</b></div>
+        </div>
+        <p class="hint" style="margin-top:12px">${I.tr('Proyecto local inspirado en el gestor de finanzas open source Securo. No es la app oficial. Sin servidor desplegado: todo el backend vive dentro de esta APK.')}</p>
+      </div>`;
+    }
+    if (sec === 'accountedit') {
+      const a = ui.settingsEditId ? state.accounts.find(x => x.id === ui.settingsEditId) : null;
+      if (ui.settingsEditId && !a) return `<div class="settings-page"><div class="home-empty">${I.tr('Cuenta no encontrada')}</div></div>`;
+      const bankLinked = !!(a && a.bank);
+      const linkedConn = bankLinked ? (state.bank.connections || []).find(c => c.id === a.bank.connectionId) : null;
+      return `<div class="settings-page"><form class="settings-form" onsubmit="App.saveAccount(event)">
+        ${field('Nombre', `<input class="input" id="acc-name" required value="${C.esc(a ? a.name : '')}" placeholder="Ej. Cuenta nómina">`)}
+        ${field('Tipo', selectHtml('acc-type', Object.keys(C.ACCOUNT_TYPES).map(k => ({ value: k, label: I.accountType(k) })), a ? a.type : 'checking', bankLinked ? 'disabled' : ''))}
+        ${field('Saldo inicial', `<input class="input" id="acc-init" type="text" inputmode="decimal" value="${C.esc(a ? String(a.initialBalance || 0) : '0')}" ${bankLinked ? 'disabled' : ''}>`)}
+        ${bankLinked ? `<p class="hint" style="margin-bottom:14px">${I.tr('Cuenta vinculada a')} ${C.esc((linkedConn && linkedConn.aspspName) || 'tu banco')}${a.bank.mask ? ' · ' + C.esc(a.bank.mask) : ''}. ${I.tr('El saldo se actualiza con cada sincronización.')}</p>` : ''}
+        <button type="submit" class="btn btn-primary btn-block">${I.tr('Guardar')}</button>
+        ${a ? `<div class="settings-page-delete"><button type="button" class="settings-link-btn danger" onclick="App.deleteAccount('${a.id}')">${I.tr('Borrar cuenta')}</button></div>` : ''}
+      </form></div>`;
+    }
+    if (sec === 'categoryedit') {
+      const c = ui.settingsEditId ? state.categories.find(x => x.id === ui.settingsEditId) : null;
+      if (ui.settingsEditId && !c) return `<div class="settings-page"><div class="home-empty">${I.tr('Categoría no encontrada')}</div></div>`;
+      const curIcon = catIconKey(c);
+      const defKind = ui.settingsCatKind === 'income' ? 'income' : 'expense';
+      return `<div class="settings-page"><form class="settings-form" onsubmit="App.saveCategory(event)">
+        ${field('Nombre', `<input class="input" id="cat-name" required value="${C.esc(c ? I.catName(c) : '')}" placeholder="Ej. Mascotas">`)}
+        ${field('Tipo', selectHtml('cat-kind', [{ value: 'expense', label: I.tr('Gasto') }, { value: 'income', label: I.tr('Ingreso') }], c ? c.kind : defKind))}
+        <div class="field"><label>${I.tr('Icono')}</label><div id="cat-emoji-grid" class="cat-grid">${CAT_ICON_KEYS.map(k => `<button type="button" class="cat-opt ${curIcon === k ? 'active' : ''}" data-icon="${k}" onclick="App.pickEmoji('${k}')"><span class="emoji" style="color:#101312">${catIcon(k, 22)}</span></button>`).join('')}</div></div>
+        <input type="hidden" id="cat-emoji" value="${C.esc(curIcon)}">
+        <button type="submit" class="btn btn-primary btn-block">${I.tr('Guardar')}</button>
+        ${c ? `<div class="settings-page-delete"><button type="button" class="settings-link-btn danger" onclick="App.deleteCategory('${c.id}')">${I.tr('Borrar categoría')}</button></div>` : ''}
+      </form></div>`;
+    }
+    if (sec === 'recurringedit') {
+      const r = ui.settingsEditId ? state.recurring.find(x => x.id === ui.settingsEditId) : null;
+      const accs = accountOptions();
+      if (!accs.length) return `<div class="settings-page"><div class="home-empty">${I.tr('Añade primero una cuenta')}<div style="margin-top:14px"><button type="button" class="home-link-btn" style="padding-left:0" onclick="App.openAccountModal()">${I.tr('Añadir cuenta')}</button></div></div></div>`;
+      const recType = r ? r.type : 'expense';
+      return `<div class="settings-page"><form class="settings-form" onsubmit="App.saveRecurring(event)">
+        ${field('Descripción', `<input class="input" id="rec-desc" required value="${C.esc(r ? r.description : '')}" placeholder="Ej. Alquiler">`)}
+        <div class="grid2">
+          ${field('Importe', `<input class="input" id="rec-amount" type="text" inputmode="decimal" required value="${C.esc(r ? r.amount : '')}" placeholder="0,00">`)}
+          ${field('Tipo', selectHtml('rec-type', [{ value: 'expense', label: I.tr('Gasto') }, { value: 'income', label: I.tr('Ingreso') }], recType))}
+        </div>
+        <div class="grid2">
+          ${field('Cuenta', selectHtml('rec-account', accs, r ? r.accountId : accs[0].value))}
+          ${field('Frecuencia', selectHtml('rec-freq', Object.keys(C.FREQUENCIES).map(k => ({ value: k, label: I.frequency(k) })), r ? r.frequency : 'monthly'))}
+        </div>
+        ${field('Categoría', selectHtml('rec-cat', categoryOptions(recType), r ? r.categoryId : ''))}
+        <div class="grid2">
+          ${field('Próxima fecha', `<input class="input" id="rec-next" type="date" required value="${C.esc(r ? r.nextDate : C.todayISO())}">`)}
+          ${field('Beneficiario', `<input class="input" id="rec-payee" value="${C.esc(r ? (r.payee || '') : '')}" placeholder="${I.tr('Opcional')}">`)}
+        </div>
+        <label class="settings-check"><input type="checkbox" id="rec-active" ${!r || r.active ? 'checked' : ''}> ${I.tr('Activo')}</label>
+        <button type="submit" class="btn btn-primary btn-block">${I.tr('Guardar')}</button>
+        ${r ? `<div class="settings-page-delete"><button type="button" class="settings-link-btn danger" onclick="App.deleteRecurring()">${I.tr('Borrar recurrente')}</button></div>` : ''}
+      </form></div>`;
+    }
+    if (sec === 'ruleedit') {
+      return `<div class="settings-page"><form class="settings-form" onsubmit="App.saveRule(event)">
+        <div class="grid2">
+          ${field('Campo', selectHtml('rule-field', [{ value: 'description', label: I.tr('Descripción') }, { value: 'payee', label: I.tr('Beneficiario') }], 'description'))}
+          ${field('Coincidencia', selectHtml('rule-match', [{ value: 'contains', label: I.tr('Contiene') }, { value: 'equals', label: I.tr('Es igual a') }], 'contains'))}
+        </div>
+        ${field('Texto a buscar', `<input class="input" id="rule-value" required placeholder="Ej. mercadona">`)}
+        ${field('Categoría', selectHtml('rule-cat', categoryOptions('expense').concat(categoryOptions('income')), 'cat_food'))}
+        <p class="hint" style="margin-bottom:14px">${I.tr('Se aplica a los movimientos nuevos que importes o sincronices.')}</p>
+        <button type="submit" class="btn btn-primary btn-block">${I.tr('Guardar regla')}</button>
+      </form></div>`;
+    }
+    if (sec === 'trconfig') {
+      const tr = state.tradeRepublic || {};
+      return `<div class="settings-page"><form class="settings-form" onsubmit="App.saveTrConfig(event)">
+        ${field('Teléfono', `<input class="input" id="tr-phone" type="tel" required value="${C.esc(tr.phone || '')}" placeholder="+49… o 0170…" autocomplete="off">`)}
+        ${field('PIN', `<input class="input" id="tr-pin" type="password" inputmode="numeric" required value="${C.esc(tr.pin || '')}" autocomplete="off">`)}
+        <p class="hint" style="margin-bottom:14px">${I.tr('Trade Republic no tiene API oficial: se usa su login web (el mismo de su web) y solo lecturas de saldo, movimientos, cartera y precios. Al sincronizar tendrás que confirmar el acceso en la app de Trade Republic (la sesión dura ~24 h). Si tu cuenta usa código de autenticador en vez de confirmación en la app, no funcionará. Tus credenciales y cookies se guardan cifradas en este móvil.')}</p>
+        <button type="submit" class="btn btn-primary btn-block">${I.tr('Guardar y conectar')}</button>
+      </form></div>`;
+    }
+    if (sec === 'bankconfig') {
+      const b = state.bank || {};
+      return `<div class="settings-page"><form class="settings-form" onsubmit="App.saveBankConfig(event)">
+        <p class="hint" style="margin-bottom:14px"><b>${I.tr('Cómo obtener tus credenciales (gratis):')}</b><br>
+          1. ${I.tr('Entra en')} <b>enablebanking.com</b> ${I.tr('y crea una cuenta.')}<br>
+          2. ${I.tr('Crea una aplicación en modo')} <b>Production</b> ${I.tr('con la URL de retorno exacta:')}<br>
+          <span class="code">https://localhost:8443/callback</span><br>
+          3. ${I.tr('Descarga el archivo .pem de clave privada y copia el Application ID.')}<br>
+          4. ${I.tr('En modo restringido, vincula tus cuentas en el panel de Enable Banking.')}</p>
+        ${field('Application ID', `<input class="input" id="eb-appid" required value="${C.esc(b.appId || '')}" placeholder="${I.tr('UUID de tu aplicación')}" autocomplete="off">`)}
+        ${field('Clave privada PEM', `<textarea class="input" id="eb-pem" required placeholder="-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----">${C.esc(b.privateKeyPem || '')}</textarea>`)}
+        <p class="hint" style="margin-bottom:14px">${I.tr('La clave se guarda cifrada dentro de la bóveda de la app y nunca se envía a ningún servidor nuestro (no existe).')}</p>
+        <button type="submit" class="btn btn-primary btn-block">${I.tr('Guardar')}</button>
+        <div class="settings-page-delete"><button type="button" class="settings-link-btn muted" onclick="App.testBankConfig()">${I.tr('Probar conexión')}</button></div>
+      </form></div>`;
+    }
+    if (sec === 'connectbank') {
+      const b = state.bank || {};
+      const configured = !!(b.appId && b.privateKeyPem);
+      const configRow = `<button type="button" class="settings-row" onclick="App.openBankConfig()">
+        <span class="settings-row-ico">${icon('bank')}</span>
+        <span class="settings-row-main"><span class="settings-row-title">${configured ? I.tr('Enable Banking configurado') : I.tr('Enable Banking sin configurar')}</span><span class="settings-row-sub">${configured ? `App ID: ${C.esc(String(b.appId).slice(0, 8))}… · ${I.tr('clave privada cifrada en este móvil')}` : I.tr('Configura tus credenciales para buscar bancos')}</span></span>
+        <span class="settings-row-value green">${configured ? I.tr('Editar') : I.tr('Configurar')}</span>
+      </button>`;
+      if (!configured) {
+        return `<div class="settings-page">${configRow}<p class="hint" style="margin-top:12px">${I.tr('Configura primero Enable Banking para poder conectar tus bancos.')}</p></div>`;
+      }
+      return `<div class="settings-page">${configRow}
+        <div class="settings-section-title" style="margin-top:20px">${I.tr('Buscar banco')}</div>
+        <form class="settings-form" onsubmit="App.loadBanks(event)">
+          <div class="grid2">
+            ${field('País', selectHtml('bank-country', COUNTRIES.map(([v, l]) => ({ value: v, label: l })), 'ES'))}
+            ${field('Historial inicial', selectHtml('bank-days', [{ value: '90', label: '90 ' + I.tr('días') }, { value: '365', label: '1 ' + I.tr('año') }, { value: '730', label: '2 ' + I.tr('años') }], '730'))}
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">${I.tr('Buscar bancos')}</button>
+        </form>
+        <div id="bank-list" style="margin-top:14px"></div>
+      </div>`;
+    }
+    if (sec === 'bioenable') {
+      return `<div class="settings-page"><form class="settings-form" onsubmit="App.saveBiometricEnable(event)">
+        ${field('PIN actual', `<input class="input" id="bio-pin" type="password" inputmode="numeric" maxlength="6" pattern="\\d{6}" required autocomplete="current-password">`)}
+        <p class="hint" style="margin-bottom:14px">${I.tr('Confirma tu PIN y después tu huella o rostro. Tu PIN se guardará cifrado con una clave protegida por la biometría del dispositivo.')}</p>
+        <button type="submit" class="btn btn-primary btn-block">${I.tr('Activar')}</button>
+      </form></div>`;
+    }
+    if (sec === 'log') {
+      const logs = (state.meta && Array.isArray(state.meta.logs)) ? state.meta.logs : [];
+      const text = logs.slice().reverse().map(x => `${x.t} [${x.l}] ${x.m}`).join('\n');
+      const rows = logs.slice().reverse().map(x => {
+        let dt = x.t;
+        try { dt = new Date(x.t).toLocaleString(I.locale(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+        return `<div class="settings-log-row"><div class="settings-log-time">${C.esc(dt)}</div><div class="settings-log-msg">${C.esc(x.m)}</div></div>`;
+      }).join('');
+      return `<div class="settings-page">
+        <div class="settings-inline-links" style="padding-top:0">
+          <button type="button" class="settings-link-btn" onclick="App.copyLog()">${I.tr('Copiar')}</button>
+          <button type="button" class="settings-link-btn danger" onclick="App.clearLog()">${I.tr('Vaciar')}</button>
+        </div>
+        <pre id="log-text" hidden>${C.esc(text)}</pre>
+        ${rows || `<div class="home-empty">${I.tr('No hay registros todavía.')}</div>`}
+      </div>`;
+    }
+    return '';
   }
 
   // ---------- Modal helpers ----------
@@ -1597,7 +2250,7 @@
     return C.activeAccounts(state).map(a => ({ value: a.id, label: a.name }));
   }
   function categoryOptions(kind) {
-    return state.categories.filter(c => c.kind === (kind || 'expense')).map(c => ({ value: c.id, label: `${c.emoji} ${I.catName(c)}` }));
+    return state.categories.filter(c => c.kind === (kind || 'expense')).map(c => ({ value: c.id, label: I.catName(c) }));
   }
 
   // ---------- Modal: movimiento ----------
@@ -1681,7 +2334,7 @@
       ? state.categories.filter(c => c.id !== 'cat_investment_expense')
       : state.categories.filter(c => c.kind === 'expense');
     return cats.map(c =>
-      `<button type="button" class="cat-opt ${d.categoryId === c.id ? 'active' : ''}" onclick="App.txSelectCat('${c.id}')"><span class="emoji">${c.emoji}</span><span class="nm">${C.esc(I.catName(c))}</span></button>`
+      `<button type="button" class="cat-opt ${d.categoryId === c.id ? 'active' : ''}" onclick="App.txSelectCat('${c.id}')"><span class="emoji">${catIcon(c, 22)}</span><span class="nm">${C.esc(I.catName(c))}</span></button>`
     ).join('');
   }
   function updateTxCatHint() {
@@ -2007,6 +2660,12 @@
     accCashFlow = !!(opts && opts.cashFlow && !id);
     const a = id ? state.accounts.find(x => x.id === id) : null;
     if (id && !a) return;
+    if (screen === 'settings' && !accCashFlow) {
+      ui.settingsEditId = id || null;
+      ui.bankFocus = null;
+      ui.settingsSection = 'accountedit';
+      closeModal(); renderApp(); window.scrollTo(0, 0); return;
+    }
     const bankLinked = !!(a && a.bank);
     const presetType = a ? a.type : (accCashFlow ? 'cash' : 'checking');
     const presetName = a ? a.name : (accCashFlow ? I.tr('Efectivo') : '');
@@ -2041,6 +2700,12 @@
       state.accounts.push({ id: newAccountId, name, type, initialBalance: C.round2(initial), currency: currency(), archived: false, createdAt: new Date().toISOString() });
     }
     await persist();
+    if (screen === 'settings' && !accCashFlow) {
+      closeModal(); accEdit = null; ui.settingsEditId = null;
+      ui.settingsSection = 'bancos';
+      toast('Cuenta guardada', 'success');
+      renderApp(); window.scrollTo(0, 0); return;
+    }
     closeModal();
     if (accCashFlow && newAccountId) {
       accCashFlow = false;
@@ -2073,7 +2738,10 @@
       const g2 = C.recomputeGroup(state, g.id);
       if (g2 && g2.memberIds.length < 2) C.dissolveGroup(state, g.id);
     }
-    await persist(); closeModal(); toast('Cuenta borrada'); renderApp();
+    await persist(); closeModal();
+    if (screen === 'settings') { ui.settingsEditId = null; ui.settingsSection = 'bancos'; }
+    toast('Cuenta borrada'); renderApp();
+    if (screen === 'settings') window.scrollTo(0, 0);
   }
 
   // ---------- Modal: categoría ----------
@@ -2081,14 +2749,19 @@
   function openCategoryModal(id) {
     catEdit = id || null;
     const c = id ? state.categories.find(x => x.id === id) : null;
-    const emojis = ['🛒','🚗','🏠','💡','🍽️','🛍️','💊','🎬','📱','📚','✈️','📦','💼','📈','💰','🎁','🐾','🏋️','🎮','☕','🧾','🔧'];
+    if (screen === 'settings') {
+      ui.settingsEditId = id || null;
+      ui.settingsSection = 'categoryedit';
+      closeModal(); renderApp(); window.scrollTo(0, 0); return;
+    }
+    const curIcon = catIconKey(c);
     openModal('category', `
       <div class="sheet-head"><h2>${c ? 'Editar categoría' : 'Nueva categoría'}</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.saveCategory(event)">
         ${field('Nombre', `<input class="input" id="cat-name" required value="${C.esc(c ? I.catName(c) : '')}" placeholder="Ej. Mascotas">`)}
         ${field('Tipo', selectHtml('cat-kind', [{ value: 'expense', label: 'Gasto' }, { value: 'income', label: 'Ingreso' }], c ? c.kind : 'expense'))}
-        <div class="field"><label>Icono</label><div id="cat-emoji-grid" class="cat-grid">${emojis.map(e => `<button type="button" class="cat-opt ${((c && c.emoji) || '📦') === e ? 'active' : ''}" onclick="App.pickEmoji('${e}')"><span class="emoji">${e}</span></button>`).join('')}</div></div>
-        <input type="hidden" id="cat-emoji" value="${C.esc((c && c.emoji) || '📦')}">
+        <div class="field"><label>Icono</label><div id="cat-emoji-grid" class="cat-grid">${CAT_ICON_KEYS.map(k => `<button type="button" class="cat-opt ${curIcon === k ? 'active' : ''}" data-icon="${k}" onclick="App.pickEmoji('${k}')"><span class="emoji" style="color:#101312">${catIcon(k, 22)}</span></button>`).join('')}</div></div>
+        <input type="hidden" id="cat-emoji" value="${C.esc(curIcon)}">
         <div class="form-actions">
           ${c ? `<button type="button" class="btn btn-danger" onclick="App.deleteCategory('${c.id}')">${icon('trash')} Borrar</button>` : ''}
           <button type="submit" class="btn btn-primary">Guardar</button>
@@ -2096,24 +2769,33 @@
       </form>`);
   }
   function pickEmoji(e) {
+    const key = EMOJI_TO_ICON[e] || (CAT_ICON_PATHS[e] ? e : 'box');
     const inp = $('#cat-emoji');
-    if (inp) inp.value = e;
-    $$('#cat-emoji-grid .cat-opt').forEach(b => b.classList.toggle('active', b.textContent.trim() === e));
+    if (inp) inp.value = key;
+    $$('#cat-emoji-grid .cat-opt').forEach(b => b.classList.toggle('active', b.getAttribute('data-icon') === key));
   }
   async function saveCategory(ev) {
     ev.preventDefault();
     const name = $('#cat-name').value.trim();
     if (!name) { toast('Ponle un nombre', 'error'); return; }
     const kind = $('#cat-kind').value;
-    const emoji = $('#cat-emoji').value || '📦';
+    const iconKey = $('#cat-emoji').value || 'box';
     if (catEdit) {
       const c = state.categories.find(x => x.id === catEdit);
-      if (c) Object.assign(c, { name, kind, emoji });
+      if (c) Object.assign(c, { name, kind, icon: iconKey, emoji: '' });
     } else {
       const palette = ['#10b981','#3b82f6','#8b5cf6','#f59e0b','#ef4444','#ec4899','#14b8a6','#6366f1'];
-      state.categories.push({ id: C.randomId('cat'), name, kind, emoji, color: palette[state.categories.length % palette.length] });
+      state.categories.push({ id: C.randomId('cat'), name, kind, icon: iconKey, emoji: '', color: palette[state.categories.length % palette.length] });
     }
-    await persist(); closeModal(); toast('Categoría guardada', 'success'); renderApp();
+    await persist();
+    if (screen === 'settings') {
+      closeModal(); catEdit = null; ui.settingsEditId = null;
+      ui.settingsCatKind = kind;
+      ui.settingsSection = 'categories';
+      toast('Categoría guardada', 'success');
+      renderApp(); window.scrollTo(0, 0); return;
+    }
+    closeModal(); toast('Categoría guardada', 'success'); renderApp();
   }
   async function deleteCategory(id) {
     const c = state.categories.find(x => x.id === id);
@@ -2127,7 +2809,10 @@
     state.transactions.forEach(t => { if (t.categoryId === id) t.categoryId = fallback; });
     state.budgets = state.budgets.filter(b => b.categoryId !== id);
     state.rules = state.rules.filter(r => r.categoryId !== id);
-    await persist(); closeModal(); toast('Categoría borrada'); renderApp();
+    await persist(); closeModal();
+    if (screen === 'settings') { ui.settingsEditId = null; ui.settingsSection = 'categories'; }
+    toast('Categoría borrada'); renderApp();
+    if (screen === 'settings') window.scrollTo(0, 0);
   }
 
   // ---------- Modal: presupuesto ----------
@@ -2135,7 +2820,7 @@
   function openBudgetModal(id) {
     budgetEdit = id || null;
     const b = id ? state.budgets.find(x => x.id === id) : null;
-    const cats = state.categories.filter(c => c.kind === 'expense').map(c => ({ value: c.id, label: `${c.emoji} ${I.catName(c)}` }));
+    const cats = state.categories.filter(c => c.kind === 'expense').map(c => ({ value: c.id, label: I.catName(c) }));
     openModal('budget', `
       <div class="sheet-head"><h2>${b ? 'Editar presupuesto' : 'Nuevo presupuesto'}</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.saveBudget(event)">
@@ -2185,7 +2870,6 @@
           ${field('Ahorrado', `<input class="input" id="goal-current" type="text" inputmode="decimal" value="${C.esc(g ? g.current : '0')}">`)}
         </div>
         ${field('Fecha límite (opcional)', `<input class="input" id="goal-deadline" type="date" value="${C.esc(g && g.deadline ? g.deadline : '')}">`)}
-        ${field('Icono', `<input class="input" id="goal-emoji" maxlength="4" value="${C.esc(g ? (g.emoji || '🎯') : '🎯')}">`)}
         <div class="form-actions">
           ${g ? `<button type="button" class="btn btn-danger" onclick="App.deleteGoal()">${icon('trash')} Borrar</button>` : ''}
           <button type="submit" class="btn btn-primary">Guardar</button>
@@ -2198,12 +2882,19 @@
     const target = C.parseAmount($('#goal-target').value);
     const current = C.parseAmount($('#goal-current').value);
     if (!name || !(target > 0)) { toast('Completa nombre y objetivo', 'error'); return; }
-    const data = { name, target: C.round2(target), current: C.round2(Math.max(0, current)), deadline: $('#goal-deadline').value || '', emoji: $('#goal-emoji').value.trim() || '🎯' };
+    const data = { name, target: C.round2(target), current: C.round2(Math.max(0, current)), deadline: $('#goal-deadline').value || '' };
     if (goalEdit) {
       const g = state.goals.find(x => x.id === goalEdit);
-      if (g) Object.assign(g, data);
+      if (g) {
+        const prev = Number(g.current) || 0;
+        Object.assign(g, data);
+        if (!Array.isArray(g.contributions)) g.contributions = [];
+        const diff = C.round2(g.current - prev);
+        if (diff !== 0) g.contributions.push({ id: C.randomId('contrib'), amount: diff, date: C.todayISO(), createdAt: new Date().toISOString(), note: 'Ajuste' });
+      }
     } else {
-      state.goals.push(Object.assign({ id: C.randomId('goal'), color: '#0f9d7a' }, data));
+      const contributions = C.round2(current) > 0 ? [{ id: C.randomId('contrib'), amount: C.round2(current), date: C.todayISO(), createdAt: new Date().toISOString(), note: 'Saldo inicial' }] : [];
+      state.goals.push(Object.assign({ id: C.randomId('goal'), color: '#0f9d7a', contributions }, data));
     }
     await persist(); closeModal(); toast('Meta guardada', 'success'); renderApp();
   }
@@ -2232,7 +2923,10 @@
     const g = state.goals.find(x => x.id === goalContributionId);
     const amount = C.parseAmount($('#contrib-amount').value);
     if (!g || !(amount > 0)) { toast('Importe no válido', 'error'); return; }
-    g.current = C.round2((Number(g.current) || 0) + amount);
+    const amt = C.round2(amount);
+    g.current = C.round2((Number(g.current) || 0) + amt);
+    if (!Array.isArray(g.contributions)) g.contributions = [];
+    g.contributions.push({ id: C.randomId('contrib'), amount: amt, date: C.todayISO(), createdAt: new Date().toISOString() });
     await persist(); closeModal(); toast('Aportación guardada', 'success'); renderApp();
   }
 
@@ -2243,6 +2937,11 @@
     const r = id ? state.recurring.find(x => x.id === id) : null;
     const accs = accountOptions();
     if (!accs.length) { toast('Añade primero una cuenta', 'error'); App.openAccountModal(); return; }
+    if (screen === 'settings') {
+      ui.settingsEditId = id || null;
+      ui.settingsSection = 'recurringedit';
+      closeModal(); renderApp(); window.scrollTo(0, 0); return;
+    }
     openModal('recurring', `
       <div class="sheet-head"><h2>${r ? 'Editar recurrente' : 'Nuevo recurrente'}</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.saveRecurring(event)">
@@ -2285,22 +2984,35 @@
     } else {
       state.recurring.push(Object.assign({ id: C.randomId('rec'), createdAt: new Date().toISOString() }, data));
     }
-    await persist(); closeModal();
+    await persist();
+    if (screen === 'settings') {
+      closeModal(); recEdit = null; ui.settingsEditId = null;
+      ui.settingsOrgTab = 'recurring'; ui.settingsSection = 'recurring';
+    } else closeModal();
     const created = C.generateRecurring(state, C.todayISO());
     if (created > 0) await persist();
     toast(created > 0 ? `Recurrente guardado · ${created} movimiento(s) generado(s)` : 'Recurrente guardado', 'success');
     renderApp();
+    if (screen === 'settings') window.scrollTo(0, 0);
   }
   async function deleteRecurring() {
     if (!recEdit) return;
     const ok = await confirmDialog('Borrar recurrente', 'Los movimientos ya generados se conservarán.', 'Borrar', true);
     if (!ok) { openRecurringModal(recEdit); return; }
     state.recurring = state.recurring.filter(r => r.id !== recEdit);
-    await persist(); closeModal(); renderApp();
+    await persist(); closeModal();
+    if (screen === 'settings') { recEdit = null; ui.settingsEditId = null; ui.settingsOrgTab = 'recurring'; ui.settingsSection = 'recurring'; }
+    renderApp();
+    if (screen === 'settings') window.scrollTo(0, 0);
   }
 
   // ---------- Modal: regla ----------
   function openRuleModal() {
+    if (screen === 'settings') {
+      ui.settingsEditId = null;
+      ui.settingsSection = 'ruleedit';
+      closeModal(); renderApp(); window.scrollTo(0, 0); return;
+    }
     openModal('rule', `
       <div class="sheet-head"><h2>Nueva regla automática</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.saveRule(event)">
@@ -2319,7 +3031,13 @@
     const value = $('#rule-value').value.trim();
     if (!value) { toast('Escribe el texto a buscar', 'error'); return; }
     state.rules.push({ id: C.randomId('rule'), field: $('#rule-field').value, match: $('#rule-match').value, value, categoryId: $('#rule-cat').value });
-    await persist(); closeModal(); toast('Regla creada', 'success'); renderApp();
+    await persist();
+    if (screen === 'settings') {
+      closeModal(); ui.settingsEditId = null;
+      ui.settingsOrgTab = 'rules'; ui.settingsSection = 'recurring';
+    } else closeModal();
+    toast('Regla creada', 'success'); renderApp();
+    if (screen === 'settings') window.scrollTo(0, 0);
   }
   async function deleteRule(id) {
     state.rules = state.rules.filter(r => r.id !== id);
@@ -2336,6 +3054,7 @@
 
   // ---------- Modal: moneda / cambiar PIN ----------
   function openCurrency() {
+    if (screen === 'settings') { ui.settingsEditId = null; ui.settingsSection = 'prefs'; closeModal(); renderApp(); window.scrollTo(0, 0); return; }
     openModal('currency', `
       <div class="sheet-head"><h2>Moneda principal</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.saveCurrency(event)">
@@ -2350,6 +3069,10 @@
     await persist(); closeModal(); toast('Moneda actualizada', 'success'); renderApp();
   }
   function openChangePin() {
+    if (screen === 'settings') {
+      ui.settingsEditId = null; ui.settingsSection = 'pin';
+      closeModal(); renderApp(); window.scrollTo(0, 0); return;
+    }
     openModal('changepin', `
       <div class="sheet-head"><h2>Cambiar PIN</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.saveNewPin(event)">
@@ -2367,6 +3090,8 @@
     try {
       const res = await C.changePin(state, p1);
       vaultKey = res.key;
+      const onSettings = screen === 'settings';
+      if (onSettings) { ui.settingsEditId = null; ui.settingsSection = 'security'; }
       const bio = C.biometricStatus();
       if (bio.available && bio.enabled) {
         closeModal();
@@ -2380,8 +3105,11 @@
           else toast('PIN actualizado · vuelve a activar el acceso biométrico', 'error');
         }
         renderApp();
+        if (onSettings) window.scrollTo(0, 0);
       } else {
         closeModal(); toast('PIN actualizado', 'success');
+        renderApp();
+        if (onSettings) window.scrollTo(0, 0);
       }
     } catch (e) { toast('No se pudo cambiar: ' + e.message, 'error'); }
   }
@@ -2397,6 +3125,10 @@
     openBiometricEnable();
   }
   function openBiometricEnable() {
+    if (screen === 'settings') {
+      ui.settingsEditId = null; ui.settingsSection = 'bioenable';
+      closeModal(); renderApp(); window.scrollTo(0, 0); return;
+    }
     openModal('bioPin', `
       <div class="sheet-head"><h2>Activar acceso biométrico</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.saveBiometricEnable(event)">
@@ -2416,7 +3148,9 @@
       toast(e && e.code === 'BAD_PIN' ? 'PIN incorrecto' : 'No se pudo comprobar el PIN', 'error');
       return;
     }
+    const onSettings = screen === 'settings';
     closeModal();
+    if (onSettings) { ui.settingsEditId = null; ui.settingsSection = 'security'; }
     try {
       await C.biometricEnrollNative(pin, I.tr('Activar acceso biométrico'), I.tr('Confirma tu huella o rostro'), I.tr('Cancelar'));
       toast('Acceso biométrico activado', 'success');
@@ -2425,6 +3159,7 @@
       if (!/cancel/i.test(msg)) toast('No se pudo activar: ' + msg, 'error');
     }
     renderApp();
+    if (onSettings) window.scrollTo(0, 0);
   }
 
   // ---------- Importar / exportar / copias ----------
@@ -2434,6 +3169,7 @@
   function openImport() {
     const accs = accountOptions();
     if (!accs.length) { toast('Añade primero una cuenta', 'error'); App.openAccountModal(); return; }
+    if (screen === 'settings') { ui.settingsEditId = null; ui.settingsSection = 'import'; closeModal(); renderApp(); window.scrollTo(0, 0); return; }
     openModal('import', `
       <div class="sheet-head"><h2>Importar extracto</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.doImport(event)">
@@ -2454,8 +3190,10 @@
       const res = isOfx ? await C.importOFX(state, text, accountId) : await C.importCSVRows(state, text, accountId);
       if (res.error) { toast(res.error, 'error'); return; }
       await persist(); closeModal();
+      if (screen === 'settings') { ui.settingsEditId = null; ui.settingsSection = 'data'; }
       toast(`Importados ${res.imported} movimiento(s)${res.skipped ? ` · ${res.skipped} omitido(s)` : ''}${res.transfersLinked ? ` · ${res.transfersLinked} traspaso(s)` : ''}`, 'success');
       renderApp();
+      if (screen === 'settings') window.scrollTo(0, 0);
     } catch (e) { toast('Error al importar: ' + e.message, 'error'); }
   }
   async function exportCSV() {
@@ -2466,6 +3204,7 @@
     } catch (e) { toast('No se pudo exportar: ' + e.message, 'error'); }
   }
   function openBackup() {
+    if (screen === 'settings') { ui.settingsEditId = null; ui.settingsSection = 'backup'; closeModal(); renderApp(); window.scrollTo(0, 0); return; }
     openModal('backup', `
       <div class="sheet-head"><h2>Crear copia de seguridad</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.doBackup(event)">
@@ -2485,11 +3224,14 @@
       const res = await C.saveFileNative(`securo-local-copia-${C.todayISO()}.securobak`, 'application/json', utf8ToB64(data));
       state.meta.lastBackup = new Date().toISOString();
       await persist(); closeModal();
+      if (screen === 'settings') { ui.settingsEditId = null; ui.settingsSection = 'data'; }
       toast('Copia guardada en ' + res.path, 'success');
       renderApp();
+      if (screen === 'settings') window.scrollTo(0, 0);
     } catch (e) { toast('No se pudo crear la copia: ' + e.message, 'error'); }
   }
   function openRestore() {
+    if (screen === 'settings') { ui.settingsEditId = null; ui.settingsSection = 'restore'; closeModal(); renderApp(); window.scrollTo(0, 0); return; }
     openModal('restore', `
       <div class="sheet-head"><h2>Restaurar copia</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
       <form onsubmit="App.doRestore(event)">
@@ -2513,6 +3255,7 @@
       C.generateRecurring(state, C.todayISO());
       await persist(); closeModal();
       toast('Copia restaurada', 'success');
+      ui.settingsSection = null; ui.settingsEditId = null;
       screen = 'home'; renderApp();
     } catch (e) { toast(e.message || 'No se pudo restaurar', 'error'); }
   }
@@ -2523,6 +3266,7 @@
     return { appId: (b.appId || '').trim(), privateKeyPem: b.privateKeyPem || '' };
   }
   function openBankConfig() {
+    if (screen === 'settings') { ui.settingsEditId = null; ui.bankFocus = null; ui.settingsSection = 'bankconfig'; closeModal(); renderApp(); window.scrollTo(0, 0); return; }
     const b = state.bank || {};
     openModal('bankConfig', `
       <div class="sheet-head"><h2>Enable Banking</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
@@ -2561,7 +3305,10 @@
     const creds = readBankConfigForm();
     state.bank.appId = creds.appId;
     state.bank.privateKeyPem = creds.privateKeyPem;
-    await persist(); closeModal(); toast('Credenciales guardadas', 'success'); renderApp();
+    await persist(); closeModal();
+    if (screen === 'settings') { ui.settingsEditId = null; ui.settingsSection = 'bancos'; }
+    toast('Credenciales guardadas', 'success'); renderApp();
+    if (screen === 'settings') window.scrollTo(0, 0);
   }
 
   // ---------- Banco: conectar / callback / sync ----------
@@ -2572,6 +3319,7 @@
   ];
   function openConnectBank() {
     const b = state.bank || {};
+    if (screen === 'settings') { ui.settingsEditId = null; ui.bankFocus = null; ui.settingsSection = 'connectbank'; closeModal(); renderApp(); window.scrollTo(0, 0); return; }
     if (!b.appId || !b.privateKeyPem) { toast('Configura primero Enable Banking', 'error'); openBankConfig(); return; }
     openModal('connectBank', `
       <div class="sheet-head"><h2>Conectar banco</h2><button class="icon-btn" style="border:0;background:transparent" onclick="App.closeModal()">${icon('x')}</button></div>
@@ -2591,12 +3339,13 @@
     App._connectDays = Number(days) || 730;
     App._connectCountry = country;
     const box = $('#bank-list');
-    box.innerHTML = `<div class="card empty"><span class="sync-spinner" style="border-color:#cbd5e1;border-top-color:var(--primary)"></span><br>Consultando bancos de ${C.esc((COUNTRIES.find(c => c[0] === country) || ['', country])[1])}…</div>`;
+    box.innerHTML = `<div class="move-empty"><span class="sync-spinner" style="border-color:#cbd5e1;border-top-color:var(--primary)"></span><br>Consultando bancos de ${C.esc((COUNTRIES.find(c => c[0] === country) || ['', country])[1])}…</div>`;
     try {
       const list = await C.ebListAspsps(bankCreds(), country);
-      if (!list.length) { box.innerHTML = `<div class="card empty">No hay bancos disponibles para este país.</div>`; return; }
-      box.innerHTML = `<div class="search-box" style="margin-bottom:10px">${icon('search', 'style="width:18px;height:18px;color:#94a3b8"')}<input id="bank-search" placeholder="Buscar banco…" oninput="App.filterBanks(this.value)"></div>
-        <div class="card" style="padding:6px 14px;max-height:44vh;overflow-y:auto" id="bank-items">${list.map((bk, i) => bankItemHtml(bk, i)).join('')}</div>
+      if (!list.length) { box.innerHTML = `<div class="move-empty">No hay bancos disponibles para este país.</div>`; return; }
+      box.innerHTML = `<div class="settings-section-title" style="margin-top:4px">${I.tr('Bancos disponibles')}</div>
+        <div class="settings-search-row">${icon('search')}<input id="bank-search" placeholder="${I.tr('Buscar banco…')}" oninput="App.filterBanks(this.value)"></div>
+        <div style="max-height:44vh;overflow-y:auto" id="bank-items">${list.map((bk, i) => bankItemHtml(bk, i)).join('')}</div>
         <p class="hint" style="margin-top:10px">Al pulsar un banco se abrirá su página de autorización en el navegador. Al terminar, volverás a esta app. En modo restringido solo aparecen las cuentas que hayas vinculado en el panel de Enable Banking.</p>`;
       App._banks = list;
     } catch (e) {
@@ -2604,10 +3353,10 @@
     }
   }
   function bankItemHtml(bk, i) {
-    return `<button class="row-item" onclick="App.startBankAuth(${i})">
-      <div class="row-icon">${icon('bank')}</div>
-      <div class="row-main"><div class="row-title">${C.esc(bk.name)}</div><div class="row-sub">${C.esc(bk.country)}${bk.maxConsentDays ? ' · consentimiento ' + Math.round(bk.maxConsentDays / 86400) + ' días' : ''}</div></div>
-      <span class="row-chevron">${icon('chevron')}</span>
+    return `<button class="bank-result-row" onclick="App.startBankAuth(${i})">
+      <span class="settings-row-ico">${icon('bank')}</span>
+      <span class="settings-row-main"><span class="settings-row-title">${C.esc(bk.name)}</span><span class="settings-row-sub">${C.esc(bk.country)}${bk.maxConsentDays ? ' · consentimiento ' + Math.round(bk.maxConsentDays / 86400) + ' días' : ''}</span></span>
+      <span class="settings-row-chevron">${icon('chevron')}</span>
     </button>`;
   }
   function filterBanks(q) {
@@ -2794,6 +3543,7 @@
   }
   function setSyncText(t) { const el = $('#sync-text'); if (el) el.textContent = I.tr(t); }
   async function runSync(conn, initialDays) {
+    if (screen === 'settings') ui.bankFocus = null;
     showSyncModal('Preparando sincronización…');
     try {
       const summary = await C.ebSyncConnection(state, conn, bankCreds(), {
@@ -2813,8 +3563,10 @@
       } else {
         toast(`Sincronizado · ${summary.accounts} cuenta(s), ${summary.imported} movimiento(s) nuevo(s)${summary.transfersLinked ? `, ${summary.transfersLinked} traspaso(s)` : ''}`, 'success');
       }
+      if (screen === 'settings' && ui.settingsSection === 'connectbank') { ui.settingsSection = 'bancos'; ui.settingsEditId = null; }
       if (screen !== 'settings' && screen !== 'home') screen = 'home';
       renderApp();
+      if (screen === 'settings') window.scrollTo(0, 0);
     } catch (e) {
       closeModal();
       toast('Error de sincronización: ' + e.message, 'error');
@@ -2824,6 +3576,7 @@
   async function syncConnection(id) {
     const conn = (state.bank.connections || []).find(c => c.id === id);
     if (!conn) return;
+    if (screen === 'settings') ui.bankFocus = null;
     await runSync(conn, conn.initialDays || 730);
   }
   async function syncAllBanks() {
@@ -2900,6 +3653,7 @@
     state.accounts.forEach(a => {
       if (a.bank && a.bank.connectionId === id) { delete a.bank; }
     });
+    if (screen === 'settings' && ui.bankFocus) ui.bankFocus = null;
     await persist(); toast('Banco desconectado'); renderApp();
   }
 
@@ -2969,9 +3723,9 @@
     pinKey(d) { if (auth.busy || auth.buffer.length >= 6) return; auth.buffer += d; refreshPinDots(); if (auth.buffer.length === 6) setTimeout(pinSubmit, 120); },
     pinBack() { if (auth.busy) return; auth.buffer = auth.buffer.slice(0, -1); refreshPinDots(); },
     pinClear() { if (auth.busy) return; auth.buffer = ''; refreshPinDots(); },
-    shiftMonth(d) { ui.month = shiftMonth(ui.month, d); renderApp(); },
+    shiftMonth(d) { ui.month = shiftMonth(ui.month, d); renderApp(); }, clearSearch, openAccountFilterModal, pickAccountFilter, collapseGroups,
     shiftBudgetMonth(d) { ui.budgetMonth = shiftMonth(ui.budgetMonth, d); renderApp(); },
-    onSearch(v) { ui.search = v; updateTxList(); },
+    onSearch(v) { ui.search = v; const c = $('#move-search-clear'); if (c) c.classList.toggle('hidden', !v); updateTxList(); },
     setFilter(v) { ui.filter = v; renderApp(); },
     setAccountFilter(v) { ui.accountFilter = v; renderApp(); },
     openTxModal, saveTx, deleteTx, txSetType, txSelectCat, txSetMode,
@@ -2983,7 +3737,7 @@
     openGoalModal, saveGoal, deleteGoal, openGoalContribution, saveContribution,
     openRecurringModal, saveRecurring, deleteRecurring,
     openRuleModal, saveRule, deleteRule, applyRulesNow,
-    openCurrency, saveCurrency, openChangePin, saveNewPin,
+    openCurrency, saveCurrency, openChangePin, saveNewPin, openSettingsSection, closeSettingsSection, openSettingsEdit, setSettingsCatKind, setSettingsOrgTab, toggleBankFocus, collapseBankFocus,
     biometricUnlock: triggerBiometricUnlock, toggleBiometric, openBiometricEnable, saveBiometricEnable,
     openImport, doImport, exportCSV, openBackup, doBackup, openRestore, doRestore,
     openBankConfig, saveBankConfig, testBankConfig,
@@ -2994,7 +3748,7 @@
     dailyAddExpense, openCashExpense,
     openMortgageCalc, calcMortgage, openSavingsCalc, calcSavings, setLanguage,
     openTrConfigModal, saveTrConfig, syncTradeRepublic, disconnectTr, openLog, copyLog, clearLog,
-    shiftInvMonth, setInvFilter, openInvestmentMonthModal
+    shiftInvMonth, setInvFilter, openInvestmentMonthModal, togglePosition, collapsePosition, toggleGoal, collapseGoal
   };
   window.App = App;
   // alias para los botones con onclick="App.closeModal()"
