@@ -41,7 +41,7 @@
   const en = {
     // Navegación y cabecera
     'Inicio': 'Home', 'Movimientos': 'Transactions', 'Presupuestos': 'Budgets', 'Metas': 'Goals',
-    'Ajustes': 'Settings', 'Presupuesto diario': 'Daily budget',
+    'Ajustes': 'Settings', 'Presupuesto diario': 'Daily budget', 'Apariencia': 'Appearance', 'Automático': 'Automatic', 'Claro': 'Light', 'Oscuro': 'Dark',
     'Datos cifrados en este dispositivo': 'Data encrypted on this device',
     'Hacer captura': 'Take screenshot', 'Bloquear': 'Lock',
     // Auth

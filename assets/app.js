@@ -56,7 +56,10 @@
     fingerprint: '<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>',
     chevronDown: '<path d="m6 9 6 6 6-6"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/>',
-    calculator: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"/>'
+    calculator: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 7 7 0 1 0 20 14.5z"/>',
+    contrast: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>'
   };
   function icon(name, extra) {
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra || ''}>${ICON_PATHS[name] || ''}</svg>`;
@@ -287,8 +290,44 @@
     });
   }
 
+  // ---------- Tema ----------
+  const THEME_VALUES = ['auto', 'light', 'dark'];
+  function themePref() {
+    try {
+      if (state && state.settings && THEME_VALUES.includes(state.settings.theme)) return state.settings.theme;
+      const saved = localStorage.getItem('securolocal.theme');
+      if (THEME_VALUES.includes(saved)) return saved;
+    } catch (e) {}
+    return 'auto';
+  }
+  function systemDarkTheme() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { return false; }
+  }
+  function applyTheme() {
+    const pref = themePref();
+    const resolved = pref === 'dark' || (pref === 'auto' && systemDarkTheme()) ? 'dark' : 'light';
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.dataset.themePref = pref;
+    document.documentElement.style.colorScheme = resolved;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#080808' : '#fbfcfb');
+    try {
+      if (typeof AndroidBridge !== 'undefined' && AndroidBridge.setStatusBarTheme) AndroidBridge.setStatusBarTheme(resolved === 'dark');
+    } catch (e) {}
+  }
+  async function setTheme(pref) {
+    if (!THEME_VALUES.includes(pref) || !state) return;
+    if (!state.settings) state.settings = {};
+    state.settings.theme = pref;
+    try { localStorage.setItem('securolocal.theme', pref); } catch (e) {}
+    applyTheme();
+    await persist();
+    renderApp();
+  }
+
   // ---------- PIN / auth ----------
   function renderAuth(message) {
+    applyTheme();
     const el = $('#auth-screen');
     const isSetup = auth.mode === 'setup';
     const title = isSetup ? (auth.first ? 'Repite el PIN' : 'Crea tu PIN') : 'Desbloquear';
@@ -431,7 +470,13 @@
   function enterApp() {
     unlocked = true;
     const uiLang = I.getLang();
-    if (state.settings) { state.settings.language = uiLang; state.settings.locale = I.locale(); }
+    if (state.settings) {
+      state.settings.language = uiLang;
+      state.settings.locale = I.locale();
+      if (!THEME_VALUES.includes(state.settings.theme)) state.settings.theme = themePref();
+      try { localStorage.setItem('securolocal.theme', state.settings.theme); } catch (e) {}
+      applyTheme();
+    }
     $('#auth-screen').classList.add('hidden');
     $('#app-shell').classList.remove('hidden');
     $('#bottom-nav').classList.remove('hidden');
@@ -644,7 +689,7 @@
       <div class="home-balance-label">${I.tr('Saldo total')}</div>
       <div class="home-balance-amount">${fmtMoney(totalBalanceDisplay())}</div>
       ${connHtml}
-      <div class="home-summary">
+      <div class="home-summary${dinfo ? ' before-band' : ''}">
         <div class="home-summary-item"><span>${I.tr('Ingresos')}</span><b class="income-text">+${fmtMoney(sum.income)}</b></div>
         <div class="home-summary-item"><span>${I.tr('Gastos')}</span><b class="${sum.expense < 0 ? 'income-text' : 'expense-text'}">${sum.expense >= 0 ? '−' : '+'}${fmtMoney(Math.abs(sum.expense))}</b></div>
         <div class="home-summary-item"><span>${I.tr('Ahorro')}</span><b class="${sum.net >= 0 ? 'income-text' : 'expense-text'}">${sum.net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(sum.net))}</b></div>
@@ -995,7 +1040,7 @@
     if (!info) {
       return `<button class="card" style="display:block;width:100%;text-align:left;margin-bottom:14px;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
         <div style="display:flex;gap:12px;align-items:center">
-          <div class="row-icon" style="background:#fff4e0">🌾</div>
+          <div class="row-icon" style="background:var(--warn-soft)">🌾</div>
           <div class="row-main"><div class="row-title">Presupuesto diario</div><div class="row-sub">Estilo Buckwheat: cuánto puedes gastar hoy</div></div>
           <span class="row-chevron">${icon('chevron')}</span>
         </div>
@@ -1005,7 +1050,7 @@
     const avail = info.availableToday;
     return `<button class="card" style="display:block;width:100%;text-align:left;margin-bottom:14px;font:inherit;color:inherit;cursor:pointer" onclick="App.openDailyBudgetModal()">
       <div style="display:flex;align-items:center;gap:12px">
-        <div class="row-icon" style="background:#fff4e0">🌾</div>
+        <div class="row-icon" style="background:var(--warn-soft)">🌾</div>
         <div class="row-main">
           <div class="row-title">Presupuesto diario ${info.ended ? '· finalizado' : ''}</div>
           <div class="row-sub">${info.ended ? 'Periodo terminado' : (info.beforeStart ? `Empieza el ${fmtDate(info.startDate)} · Mañana: ${fmtMoney(info.nextDaily)}/día` : `Quedan ${fmtMoney(info.remaining)} · ${info.restDays} día${info.restDays === 1 ? '' : 's'} · Mañana: ${fmtMoney(info.nextDaily)}/día`)}</div>
@@ -1205,7 +1250,7 @@
 
     html += `<div class="card" style="margin-top:12px">
       <div class="budget-top">
-        <div class="tx-icon" style="background:#fff4e0">🌾</div>
+        <div class="tx-icon" style="background:var(--warn-soft)">🌾</div>
         <div style="flex:1"><b style="font-size:14.5px">${fmtDate(db.startDate)} – ${fmtDate(db.endDate)}</b>
           <div class="hint">${info.totalDays} día${info.totalDays === 1 ? '' : 's'} · ${ended ? 'finalizado' : `${info.restDays} día${info.restDays === 1 ? '' : 's'} restantes`}</div></div>
         <span class="badge ${info.remaining < 0 ? 'red' : 'green'}">${fmtMoney(info.remaining)} restantes</span>
@@ -1255,7 +1300,7 @@
       analytics.categories.slice(0, 8).forEach(({ id, amount }) => {
         const cat = catOf(id);
         html += `<div style="padding:7px 0">
-          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span style="display:inline-flex;align-items:center;gap:6px;color:#101312">${catIcon(cat, 16)} ${C.esc(I.catName(cat))}</span><b>${fmtMoney(amount)}</b></div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span style="display:inline-flex;align-items:center;gap:6px;color:var(--ink)">${catIcon(cat, 16)} ${C.esc(I.catName(cat))}</span><b>${fmtMoney(amount)}</b></div>
           <div class="bar"><span style="width:${Math.max(4, (amount / maxCat) * 100)}%;background:${C.esc(cat.color || '#0f9d7a')}"></span></div>
         </div>`;
       });
@@ -1658,7 +1703,7 @@
     openModal('trSync', `
       <div class="sheet-head"><h2>Trade Republic</h2></div>
       <div class="card" style="text-align:center;padding:24px 16px">
-        <div class="sync-spinner" style="border-color:#cbd5e1;border-top-color:var(--primary);width:28px;height:28px;margin-bottom:14px"></div>
+        <div class="sync-spinner" style="border-color:var(--grip);border-top-color:var(--primary);width:28px;height:28px;margin-bottom:14px"></div>
         <p id="tr-sync-text" style="font-size:14px;font-weight:600">${C.esc(text || 'Sincronizando Trade Republic…')}</p>
         <p class="hint" style="margin-top:8px">Si es la primera vez hoy, confirma el inicio de sesión en la app de Trade Republic. Puede tardar unos segundos.</p>
       </div>`);
@@ -1723,7 +1768,7 @@
     bancos: 'Bancos y conexiones', tr: 'Trade Republic', banks: 'Bancos y cuentas', accounts: 'Cuentas', categories: 'Categorías',
     recurring: 'Recurrentes y reglas', security: 'Seguridad', pin: 'Cambiar PIN', data: 'Datos y copias',
     import: 'Importar extracto', export: 'Exportar CSV', backup: 'Copia de seguridad', restore: 'Restaurar copia',
-    prefs: 'Idioma y moneda', calculators: 'Calculadoras', mortgage: 'Calculadora de hipoteca', savings: 'Calculadora de ahorro',
+    prefs: 'Idioma y moneda', appearance: 'Apariencia', calculators: 'Calculadoras', mortgage: 'Calculadora de hipoteca', savings: 'Calculadora de ahorro',
     about: 'Registro y acerca de',
     trconfig: 'Trade Republic', bankconfig: 'Enable Banking', connectbank: 'Añadir banco',
     accountedit: 'Cuenta', categoryedit: 'Categoría', recurringedit: 'Recurrente', ruleedit: 'Nueva regla',
@@ -1823,11 +1868,12 @@
       <div class="settings-section-title">${I.tr('Preferencias')}</div>
       <div class="settings-list">
         ${row('prefs', icon('globe'), I.tr('Idioma y moneda'), `${langName} · ${currency()}`)}
+        ${row('appearance', icon('contrast'), I.tr('Apariencia'), I.tr(themePref() === 'dark' ? 'Oscuro' : (themePref() === 'light' ? 'Claro' : 'Automático')))}
       </div>
       <div class="settings-section-title">${I.tr('Más')}</div>
       <div class="settings-list">
         ${row('calculators', icon('calculator'), I.tr('Calculadoras'), I.tr('Hipoteca y ahorro'))}
-        ${row('about', icon('info'), I.tr('Registro y acerca de'), `${I.tr('Actividad')} · ${I.tr('Versión')} ${C.esc(info.version || '1.6.3')}`)}
+        ${row('about', icon('info'), I.tr('Registro y acerca de'), `${I.tr('Actividad')} · ${I.tr('Versión')} ${C.esc(info.version || '1.6.6')}`)}
       </div>
     </div>`;
   }
@@ -2052,6 +2098,15 @@
         <button type="submit" class="btn btn-primary btn-block">${I.tr('Restaurar')}</button>
       </form></div>`;
     }
+    if (sec === 'appearance') {
+      const curTheme = themePref();
+      const themeRow = (val, label, ico) => `<button type="button" class="settings-row" onclick="App.setTheme('${val}')"><span class="settings-row-ico">${icon(ico)}</span><span class="settings-row-main"><span class="settings-row-title">${I.tr(label)}</span></span>${curTheme === val ? `<span class="settings-row-chevron" style="color:var(--primary)">${icon('check')}</span>` : ''}</button>`;
+      return `<div class="settings-page"><div class="settings-list">
+        ${themeRow('auto', 'Automático', 'contrast')}
+        ${themeRow('light', 'Claro', 'sun')}
+        ${themeRow('dark', 'Oscuro', 'moon')}
+      </div></div>`;
+    }
     if (sec === 'prefs') {
       const curLang = I.getLang();
       return `<div class="settings-page">
@@ -2109,7 +2164,7 @@
         </div>
         <div class="settings-section-title">${I.tr('Acerca de')}</div>
         <div class="settings-list">
-          <div class="settings-kv-row"><span>${I.tr('Versión')}</span><b>Securo Local ${C.esc(info.version || '1.6.3')}</b></div>
+          <div class="settings-kv-row"><span>${I.tr('Versión')}</span><b>Securo Local ${C.esc(info.version || '1.6.6')}</b></div>
           <div class="settings-kv-row"><span>${I.tr('Almacenamiento')}</span><b>${I.tr('Solo en este dispositivo')}</b></div>
           <div class="settings-kv-row"><span>${I.tr('Banco')}</span><b>Enable Banking (PSD2)</b></div>
           <div class="settings-kv-row"><span>${I.tr('Licencia')}</span><b>AGPL-3.0</b></div>
@@ -2139,7 +2194,7 @@
       return `<div class="settings-page"><form class="settings-form" onsubmit="App.saveCategory(event)">
         ${field('Nombre', `<input class="input" id="cat-name" required value="${C.esc(c ? I.catName(c) : '')}" placeholder="Ej. Mascotas">`)}
         ${field('Tipo', selectHtml('cat-kind', [{ value: 'expense', label: I.tr('Gasto') }, { value: 'income', label: I.tr('Ingreso') }], c ? c.kind : defKind))}
-        <div class="field"><label>${I.tr('Icono')}</label><div id="cat-emoji-grid" class="cat-grid">${CAT_ICON_KEYS.map(k => `<button type="button" class="cat-opt ${curIcon === k ? 'active' : ''}" data-icon="${k}" onclick="App.pickEmoji('${k}')"><span class="emoji" style="color:#101312">${catIcon(k, 22)}</span></button>`).join('')}</div></div>
+        <div class="field"><label>${I.tr('Icono')}</label><div id="cat-emoji-grid" class="cat-grid">${CAT_ICON_KEYS.map(k => `<button type="button" class="cat-opt ${curIcon === k ? 'active' : ''}" data-icon="${k}" onclick="App.pickEmoji('${k}')"><span class="emoji" style="color:var(--ink)">${catIcon(k, 22)}</span></button>`).join('')}</div></div>
         <input type="hidden" id="cat-emoji" value="${C.esc(curIcon)}">
         <button type="submit" class="btn btn-primary btn-block">${I.tr('Guardar')}</button>
         ${c ? `<div class="settings-page-delete"><button type="button" class="settings-link-btn danger" onclick="App.deleteCategory('${c.id}')">${I.tr('Borrar categoría')}</button></div>` : ''}
@@ -2413,7 +2468,7 @@
           ${field('Nombre del traspaso asociado (opcional)', `<input class="input" id="tx-group-name" type="text" placeholder="Ej. Dinero recibido de Juan" value="${C.esc(draft.groupName)}">`)}
           <div class="field">
             <label>Movimientos asociados</label>
-            <div class="search-box">${icon('search', 'style="width:18px;height:18px;color:#94a3b8"')}<input id="tx-group-search" placeholder="Buscar movimiento…" value="${C.esc(draft.groupQuery)}" oninput="App.groupPickSearch(this.value)"></div>
+            <div class="search-box">${icon('search', 'style="width:18px;height:18px;color:var(--muted)"')}<input id="tx-group-search" placeholder="Buscar movimiento…" value="${C.esc(draft.groupQuery)}" oninput="App.groupPickSearch(this.value)"></div>
             <div id="tx-group-list" class="group-pick-list"></div>
           </div>
         </div>
@@ -2679,7 +2734,7 @@
         ${field('Nombre del traspaso (opcional)', `<input class="input" id="grp-name" type="text" value="${C.esc(g.groupName || '')}" placeholder="Ej. Dinero recibido de Juan">`)}
         <div class="field">
           <label>Movimientos asociados (elige 2 o más)</label>
-          <div class="search-box">${icon('search', 'style="width:18px;height:18px;color:#94a3b8"')}<input id="grp-search" placeholder="Buscar movimiento…" oninput="App.groupEditSearch(this.value)"></div>
+          <div class="search-box">${icon('search', 'style="width:18px;height:18px;color:var(--muted)"')}<input id="grp-search" placeholder="Buscar movimiento…" oninput="App.groupEditSearch(this.value)"></div>
           <div id="grp-list" class="group-pick-list"></div>
           <div class="hint" id="grp-summary" style="margin-top:6px"></div>
         </div>
@@ -2860,7 +2915,7 @@
       <form onsubmit="App.saveCategory(event)">
         ${field('Nombre', `<input class="input" id="cat-name" required value="${C.esc(c ? I.catName(c) : '')}" placeholder="Ej. Mascotas">`)}
         ${field('Tipo', selectHtml('cat-kind', [{ value: 'expense', label: 'Gasto' }, { value: 'income', label: 'Ingreso' }], c ? c.kind : 'expense'))}
-        <div class="field"><label>Icono</label><div id="cat-emoji-grid" class="cat-grid">${CAT_ICON_KEYS.map(k => `<button type="button" class="cat-opt ${curIcon === k ? 'active' : ''}" data-icon="${k}" onclick="App.pickEmoji('${k}')"><span class="emoji" style="color:#101312">${catIcon(k, 22)}</span></button>`).join('')}</div></div>
+        <div class="field"><label>Icono</label><div id="cat-emoji-grid" class="cat-grid">${CAT_ICON_KEYS.map(k => `<button type="button" class="cat-opt ${curIcon === k ? 'active' : ''}" data-icon="${k}" onclick="App.pickEmoji('${k}')"><span class="emoji" style="color:var(--ink)">${catIcon(k, 22)}</span></button>`).join('')}</div></div>
         <input type="hidden" id="cat-emoji" value="${C.esc(curIcon)}">
         <div class="form-actions">
           ${c ? `<button type="button" class="btn btn-danger" onclick="App.deleteCategory('${c.id}')">${icon('trash')} Borrar</button>` : ''}
@@ -3353,6 +3408,8 @@
       if (!ok) return;
       state = restored;
       C.generateRecurring(state, C.todayISO());
+      try { localStorage.setItem('securolocal.theme', (state.settings && state.settings.theme) || 'auto'); } catch (e) {}
+      applyTheme();
       await persist(); closeModal();
       toast('Copia restaurada', 'success');
       ui.settingsSection = null; ui.settingsEditId = null;
@@ -3439,7 +3496,7 @@
     App._connectDays = Number(days) || 730;
     App._connectCountry = country;
     const box = $('#bank-list');
-    box.innerHTML = `<div class="move-empty"><span class="sync-spinner" style="border-color:#cbd5e1;border-top-color:var(--primary)"></span><br>Consultando bancos de ${C.esc((COUNTRIES.find(c => c[0] === country) || ['', country])[1])}…</div>`;
+    box.innerHTML = `<div class="move-empty"><span class="sync-spinner" style="border-color:var(--grip);border-top-color:var(--primary)"></span><br>Consultando bancos de ${C.esc((COUNTRIES.find(c => c[0] === country) || ['', country])[1])}…</div>`;
     try {
       const list = await C.ebListAspsps(bankCreds(), country);
       if (!list.length) { box.innerHTML = `<div class="move-empty">No hay bancos disponibles para este país.</div>`; return; }
@@ -3636,7 +3693,7 @@
     openModal('sync', `
       <div class="sheet-head"><h2>Sincronizando</h2></div>
       <div class="card" style="text-align:center;padding:24px 16px">
-        <div class="sync-spinner" style="border-color:#cbd5e1;border-top-color:var(--primary);width:28px;height:28px;margin-bottom:14px"></div>
+        <div class="sync-spinner" style="border-color:var(--grip);border-top-color:var(--primary);width:28px;height:28px;margin-bottom:14px"></div>
         <p id="sync-text" style="font-size:14px;font-weight:600">${C.esc(text || 'Sincronizando…')}</p>
         <p class="hint" style="margin-top:8px">Esto puede tardar unos segundos según el banco.</p>
       </div>`);
@@ -3837,7 +3894,7 @@
     openGoalModal, saveGoal, deleteGoal, openGoalContribution, saveContribution,
     openRecurringModal, saveRecurring, deleteRecurring,
     openRuleModal, saveRule, deleteRule, applyRulesNow,
-    openCurrency, saveCurrency, openChangePin, saveNewPin, openSettingsSection, closeSettingsSection, openSettingsEdit, setSettingsCatKind, setSettingsOrgTab, toggleBankFocus, collapseBankFocus,
+    openCurrency, saveCurrency, openChangePin, saveNewPin, openSettingsSection, closeSettingsSection, openSettingsEdit, setSettingsCatKind, setSettingsOrgTab, toggleBankFocus, collapseBankFocus, setTheme,
     biometricUnlock: triggerBiometricUnlock, toggleBiometric, openBiometricEnable, saveBiometricEnable,
     openImport, doImport, exportCSV, openBackup, doBackup, openRestore, doRestore,
     openBankConfig, saveBankConfig, testBankConfig,
@@ -3859,6 +3916,12 @@
 
   // ---------- arranque ----------
   function boot() {
+    applyTheme();
+    try {
+      const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq && mq.addEventListener) mq.addEventListener('change', () => applyTheme());
+      else if (mq && mq.addListener) mq.addListener(() => applyTheme());
+    } catch (e) {}
     try { C.setLogger(logEvent); } catch (e) { /* opcional */ }
     window.addEventListener('error', (e) => { logEvent('error', 'JS error: ' + (e.message || (e.error && e.error.message) || e.error)); });
     window.addEventListener('unhandledrejection', (e) => { const r = e.reason; logEvent('error', 'Promise rechazada: ' + (r && (r.stack || r.message) || r)); });

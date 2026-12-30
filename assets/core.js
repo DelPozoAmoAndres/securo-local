@@ -221,7 +221,7 @@
   function defaultState() {
     return {
       version: 1,
-      settings: { currency: 'EUR', locale: 'es-ES', language: 'es', name: '', createdAt: new Date().toISOString() },
+      settings: { currency: 'EUR', locale: 'es-ES', language: 'es', theme: 'auto', name: '', createdAt: new Date().toISOString() },
       accounts: [], categories: defaultCategories(), transactions: [], budgets: [], goals: [],
       recurring: [], rules: [],
       dailyBudget: null,
@@ -274,6 +274,7 @@
       if (tx && tx.type === 'income' && tx.categoryId === 'cat_investment_expense') tx.categoryId = 'cat_investment';
     }
     out.settings.language = out.settings.language === 'en' ? 'en' : 'es';
+    out.settings.theme = ['auto', 'light', 'dark'].includes(out.settings.theme) ? out.settings.theme : 'auto';
     for (const a of out.accounts) a.currency = safeCurrency(a.currency, out.settings.currency);
     for (const tx of out.transactions) {
       const acc = out.accounts.find(a => a.id === tx.accountId);

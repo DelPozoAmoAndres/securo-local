@@ -768,6 +768,36 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void setStatusBarTheme(final boolean dark) {
+            runOnUiThread(() -> {
+                try {
+                    android.view.Window window = getWindow();
+                    int bg = dark ? 0xFF080808 : 0xFFFBFCFB;
+                    window.setStatusBarColor(bg);
+                    window.setNavigationBarColor(bg);
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        android.view.WindowInsetsController c = window.getInsetsController();
+                        if (c != null) {
+                            int mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                            c.setSystemBarsAppearance(dark ? 0 : mask, mask);
+                        }
+                    } else {
+                        android.view.View decor = window.getDecorView();
+                        int flags = decor.getSystemUiVisibility();
+                        int light = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            light |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                        }
+                        if (dark) flags &= ~light;
+                        else flags |= light;
+                        decor.setSystemUiVisibility(flags);
+                    }
+                } catch (Throwable ignored) {}
+            });
+        }
+
+        @JavascriptInterface
         public String getAppInfo() {
             try {
                 JSONObject o = new JSONObject();
