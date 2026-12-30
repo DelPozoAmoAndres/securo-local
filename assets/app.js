@@ -1301,7 +1301,7 @@
         const cat = catOf(id);
         html += `<div style="padding:7px 0">
           <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span style="display:inline-flex;align-items:center;gap:6px;color:var(--ink)">${catIcon(cat, 16)} ${C.esc(I.catName(cat))}</span><b>${fmtMoney(amount)}</b></div>
-          <div class="bar"><span style="width:${Math.max(4, (amount / maxCat) * 100)}%;background:${C.esc(cat.color || '#0f9d7a')}"></span></div>
+          <div class="bar"><span style="width:${Math.max(4, (amount / maxCat) * 100)}%;background:${C.esc(cat.color || 'var(--primary)')}"></span></div>
         </div>`;
       });
       html += `</div>`;
@@ -1873,7 +1873,7 @@
       <div class="settings-section-title">${I.tr('Más')}</div>
       <div class="settings-list">
         ${row('calculators', icon('calculator'), I.tr('Calculadoras'), I.tr('Hipoteca y ahorro'))}
-        ${row('about', icon('info'), I.tr('Registro y acerca de'), `${I.tr('Actividad')} · ${I.tr('Versión')} ${C.esc(info.version || '1.6.6')}`)}
+        ${row('about', icon('info'), I.tr('Registro y acerca de'), `${I.tr('Actividad')} · ${I.tr('Versión')} ${C.esc(info.version || '1.6.7')}`)}
       </div>
     </div>`;
   }
@@ -2017,7 +2017,7 @@
             html += `<button type="button" class="settings-row" onclick="App.openRecurringModal('${r.id}')">
               <span class="settings-row-ico">${icon('swap')}</span>
               <span class="settings-row-main"><span class="settings-row-title">${C.esc(r.description || 'Recurrente')}${r.active ? '' : ` · ${I.tr('Pausado')}`}</span><span class="settings-row-sub">${C.esc(I.frequency(r.frequency || 'monthly'))} · ${fmtDate(r.nextDate)} · ${C.esc(accName(r.accountId))}</span></span>
-              <span class="settings-row-value ${r.type === 'income' ? 'green' : 'red'}">${r.type === 'income' ? '+' : '−'}${fmtMoney(r.amount)}</span>
+              <span class="settings-row-value ${r.type === 'income' ? 'income' : 'red'}">${r.type === 'income' ? '+' : '−'}${fmtMoney(r.amount)}</span>
               <span class="settings-row-chevron">${icon('chevron')}</span>
             </button>`;
           });
@@ -2164,7 +2164,7 @@
         </div>
         <div class="settings-section-title">${I.tr('Acerca de')}</div>
         <div class="settings-list">
-          <div class="settings-kv-row"><span>${I.tr('Versión')}</span><b>Securo Local ${C.esc(info.version || '1.6.6')}</b></div>
+          <div class="settings-kv-row"><span>${I.tr('Versión')}</span><b>Securo Local ${C.esc(info.version || '1.6.7')}</b></div>
           <div class="settings-kv-row"><span>${I.tr('Almacenamiento')}</span><b>${I.tr('Solo en este dispositivo')}</b></div>
           <div class="settings-kv-row"><span>${I.tr('Banco')}</span><b>Enable Banking (PSD2)</b></div>
           <div class="settings-kv-row"><span>${I.tr('Licencia')}</span><b>AGPL-3.0</b></div>
@@ -3049,7 +3049,7 @@
       }
     } else {
       const contributions = C.round2(current) > 0 ? [{ id: C.randomId('contrib'), amount: C.round2(current), date: C.todayISO(), createdAt: new Date().toISOString(), note: 'Saldo inicial' }] : [];
-      state.goals.push(Object.assign({ id: C.randomId('goal'), color: '#0f9d7a', contributions }, data));
+      state.goals.push(Object.assign({ id: C.randomId('goal'), color: '#7a5af8', contributions }, data));
     }
     await persist(); closeModal(); toast('Meta guardada', 'success'); renderApp();
   }
