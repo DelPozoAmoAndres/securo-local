@@ -957,3 +957,47 @@ html[data-theme="dark"] .sheet:not(.sheet-full) .modal-action-bar .group-action-
 .settings-row-value.income { color: var(--income); }
 .home-ledger-row-plain { cursor: default; }
 .home-ledger-amount { font-size: 13px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text); }
+/* ---------- Buscador de Movimientos como banda primaria suave ---------- */
+.move-summary-search { border-bottom: 0; }
+.move-search-row {
+  margin: 0 -16px; padding: 10px 16px 8px;
+  background: var(--surface-2); border-bottom: 0;
+}
+.move-search-row input { padding: 8px 0; }
+/* ---------- Posiciones sin icono ---------- */
+.position-detail { padding-left: 0; }
+/* ---------- Buscador: más contraste en lupa y placeholder ---------- */
+.move-search-row > svg { color: var(--ink); }
+.move-search-row input::placeholder { color: var(--muted-2); opacity: 1; font-weight: 500; }
+/* ---------- Buscador: sin fondo, solo separador superior ---------- */
+.move-search-row {
+  margin: 0; padding: 12px 0 0;
+  background: transparent; border-top: 1px solid var(--hairline); border-bottom: 0;
+}
+.move-search-row input { padding: 10px 0; }
+/* ---------- Inversiones: pestañas Posiciones / Movimientos ---------- */
+.inv-main-tabs { padding-top: 4px; border-bottom: 1px solid var(--hairline); margin-bottom: 2px; }
+.inv-tab-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.position-row { align-items: flex-start; gap: 12px; padding: 12px 0 9px; }
+.position-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.position-name { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.position-weight-text { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+.position-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0; }
+.position-weight-bar { height: 4px; border-radius: 99px; background: var(--track-2); overflow: hidden; margin: 0 0 12px; }
+.position-weight-bar span { display: block; height: 100%; border-radius: inherit; }
+.focus-position .position-weight-bar { margin-bottom: 0; }
+.position-detail { padding: 14px 0 0; }
+.inv-movements-nav { padding-top: 8px; }
+/* ---------- Cabeceras de día con banda primaria suave ---------- */
+.move-day-head {
+  margin: 16px -16px 0;
+  padding: 10px 16px;
+  background: var(--surface-2);
+}
+.day-head {
+  margin: 14px -16px 0;
+  padding: 9px 16px;
+  background: var(--surface-2);
+}
+/* ---------- Importe centrado en sheets ---------- */
+.sheet .input-amount { text-align: center; padding-left: 0; padding-right: 0; }

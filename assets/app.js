@@ -18,7 +18,7 @@
     month: C.todayISO().slice(0, 7),
     budgetMonth: C.todayISO().slice(0, 7),
     search: '', filter: 'all', accountFilter: '',
-    invMonth: C.todayISO().slice(0, 7), invFilter: 'all', expandedPositionId: null, expandedGoalId: null,
+    invMonth: C.todayISO().slice(0, 7), invFilter: 'all', invTab: 'positions', expandedPositionId: null, expandedGoalId: null,
     settingsSection: null, settingsEditId: null, settingsCatKind: 'expense', settingsOrgTab: 'recurring', bankFocus: null,
     expandedGroups: new Set(),
     mathInitial: null
@@ -575,10 +575,14 @@
     { id: 'settings', label: 'Ajustes', icon: 'settings' }
   ];
   function go(id) {
-    if (id !== 'investments') ui.expandedPositionId = null;
+    if (id !== 'investments') { ui.expandedPositionId = null; ui.invTab = 'positions'; }
     if (id !== 'goals') ui.expandedGoalId = null;
     if (id !== 'settings') { ui.settingsSection = null; ui.settingsEditId = null; ui.bankFocus = null; }
-    if (screen === id) { if (id === 'settings') { ui.settingsSection = null; ui.settingsEditId = null; ui.bankFocus = null; } renderApp(); return; }
+    if (screen === id) {
+      if (id === 'settings') { ui.settingsSection = null; ui.settingsEditId = null; ui.bankFocus = null; }
+      if (id === 'investments') { ui.invTab = 'positions'; ui.expandedPositionId = null; }
+      renderApp(); return;
+    }
     if (id === 'settings') { ui.settingsSection = null; ui.settingsEditId = null; ui.bankFocus = null; }
     screen = id;
     renderApp();
@@ -742,15 +746,14 @@
         if (b) {
           const over = b.pct >= 100;
           const warn = !over && b.pct >= 80;
-          const pctColor = over ? 'var(--danger)' : warn ? 'var(--warn)' : 'var(--muted)';
           const barColor = over ? 'var(--danger)' : warn ? 'var(--warn)' : 'var(--primary)';
           html += `<button type="button" class="home-ledger-row" onclick="App.openBudgetModal('${b.id}')">
             <div class="home-ledger-top">
               <div class="home-ledger-name-wrap">
                 <span class="home-cat-ico">${catIcon(cat, 18)}</span>
-                <div><div class="home-ledger-name">${C.esc(I.catName(cat))}</div><div class="home-ledger-sub">${fmtMoney(b.spent)} / ${fmtMoney(b.limit)}</div></div>
+                <div><div class="home-ledger-name">${C.esc(I.catName(cat))}</div></div>
               </div>
-              <span class="home-ledger-pct" style="color:${pctColor}">${Math.round(b.pct)}%</span>
+              <span class="home-ledger-amount">${fmtMoney(b.spent)} / ${fmtMoney(b.limit)}</span>
             </div>
             <div class="home-ledger-bar"><span style="width:${Math.min(100, b.pct)}%;background:${barColor}"></span></div>
           </button>`;
@@ -871,7 +874,7 @@
       <b>${monthLabel(ui.month)}</b>
       <button type="button" class="move-month-btn" aria-label="${I.tr('Siguiente')}" onclick="App.shiftMonth(1)">${icon('chevron')}</button>
     </div>
-    <div class="home-summary move-summary">
+    <div class="home-summary move-summary move-summary-search">
       <div class="home-summary-item"><span>${I.tr('Ingresos')}</span><b class="income-text">+${fmtMoney(sum.income)}</b></div>
       <div class="home-summary-item"><span>${I.tr('Gastos')}</span><b class="${sum.expense < 0 ? 'income-text' : 'expense-text'}">${sum.expense >= 0 ? '−' : '+'}${fmtMoney(Math.abs(sum.expense))}</b></div>
       <div class="home-summary-item"><span>${I.tr('Ahorro')}</span><b class="${sum.net >= 0 ? 'income-text' : 'expense-text'}">${sum.net >= 0 ? '+' : '−'}${fmtMoney(Math.abs(sum.net))}</b></div>
@@ -1558,6 +1561,7 @@
 
     const positions = inv.positions.slice().sort((a, b) => (Number(b.marketValue) || 0) - (Number(a.marketValue) || 0));
     const totalValue = Math.max(1, inv.value || 1);
+    const invTab = ui.invTab === 'movements' ? 'movements' : 'positions';
     let html = '';
 
     if (positions.length) {
@@ -1570,75 +1574,85 @@
           <div class="home-summary-item"><span>${I.tr('Rentabilidad')}</span><b style="color:${colorVar(inv.pnl)}">${inv.pnlPct >= 0 ? '+' : ''}${String(inv.pnlPct).replace('.', ',')} %</b></div>
         </div>
       </section>`;
-    } else {
-      html += `<div class="home-empty" style="text-align:left;padding:14px 0">
-        <span>${I.tr('Sin posiciones sincronizadas todavía.')}</span>
-        <div style="margin-top:12px"><button type="button" class="home-link-btn" style="padding:0" onclick="${configured ? 'App.syncTradeRepublic()' : 'App.openTrConfigModal()'}">${configured ? I.tr('Sincronizar Trade Republic') : I.tr('Configurar Trade Republic')}</button></div>
-      </div>`;
     }
 
-    if (positions.length) {
-      html += `<div class="home-section-head"><h2>${I.tr('Posiciones')}</h2><button type="button" class="home-link-btn" onclick="App.syncTradeRepublic()">${I.tr('Sincronizar')}</button></div>`;
-      html += `<div class="positions-list">`;
-      positions.forEach(p => {
-        const pnl = C.round2((Number(p.marketValue) || 0) - (Number(p.invested) || 0));
-        const pnlPct = (Number(p.invested) || 0) > 0 ? C.round2((pnl / Number(p.invested)) * 100) : 0;
-        const weight = Math.max(0, Math.min(100, ((Number(p.marketValue) || 0) / totalValue) * 100));
-        const up = pnl >= 0;
-        const expanded = ui.expandedPositionId === p.id;
-        html += `<div class="position-block ${expanded ? 'focus-position' : ''}">
-          <button type="button" class="position-row" onclick="App.togglePosition('${C.esc(p.id)}')">
-            <span class="position-ico">${icon('chart')}</span>
-            <span class="position-name">${C.esc(p.name || p.isin)}</span>
-            <span class="position-value">${fmtMoney(p.marketValue)}</span>
-            <span class="position-pct ${up ? 'up' : 'down'}">${up ? '+' : ''}${String(pnlPct).replace('.', ',')} %</span>
-          </button>
-          ${expanded ? `<div class="position-detail">
-            <div class="position-detail-head">
-              <div class="position-detail-sub">${C.esc(String(p.type || '').toUpperCase())} · ${C.esc(p.isin || '')}</div>
-              <div class="position-detail-pnl" style="color:${colorVar(pnl)}">${signMoney(pnl)}</div>
-            </div>
-            <div class="pos-metrics">
-              <div class="pos-metric"><small>${I.tr('Cantidad')}</small><b>${C.esc(String(p.quantity))}</b></div>
-              <div class="pos-metric"><small>${I.tr('Precio medio')}</small><b>${fmtMoney(p.averageBuyIn)}</b></div>
-              <div class="pos-metric"><small>${I.tr('Precio actual')}</small><b>${fmtMoney(p.price)}</b></div>
-              <div class="pos-metric"><small>${I.tr('Invertido')}</small><b>${fmtMoney(p.invested)}</b></div>
-            </div>
-            ${positions.length > 1 ? `<div class="pos-weight">
-              <div class="pos-weight-head"><span>${I.tr('Peso en cartera')}</span><b>${weight.toFixed(1).replace('.', ',')} %</b></div>
-              <div class="bar" style="height:5px"><span style="width:${Math.max(weight > 0 ? 2 : 0, weight)}%;background:var(--primary)"></span></div>
+    html += `<div class="move-filter-row inv-main-tabs"><div class="move-tabs">
+      <button type="button" class="move-tab ${invTab === 'positions' ? 'active' : ''}" onclick="App.setInvTab('positions')">${I.tr('Posiciones')}</button>
+      <button type="button" class="move-tab ${invTab === 'movements' ? 'active' : ''}" onclick="App.setInvTab('movements')">${I.tr('Movimientos')}</button>
+    </div></div>`;
+
+    if (invTab === 'positions') {
+      html += `<div class="inv-tab-head"><span>${positions.length} ${I.tr(positions.length === 1 ? 'posición' : 'posiciones')}</span><button type="button" class="home-link-btn" onclick="App.syncTradeRepublic()">${I.tr('Sincronizar')}</button></div>`;
+      if (!positions.length) {
+        html += `<div class="home-empty" style="text-align:left">${I.tr('Sin posiciones sincronizadas todavía.')}</div>`;
+      } else {
+        html += `<div class="positions-list">`;
+        positions.forEach(p => {
+          const pnl = C.round2((Number(p.marketValue) || 0) - (Number(p.invested) || 0));
+          const pnlPct = (Number(p.invested) || 0) > 0 ? C.round2((pnl / Number(p.invested)) * 100) : 0;
+          const weight = Math.max(0, Math.min(100, ((Number(p.marketValue) || 0) / totalValue) * 100));
+          const weightText = (weight >= 99.95 ? '100' : weight.toFixed(1).replace('.0', '')).replace('.', ',');
+          const up = pnl >= 0;
+          const expanded = ui.expandedPositionId === p.id;
+          html += `<div class="position-block ${expanded ? 'focus-position' : ''}">
+            <button type="button" class="position-row" onclick="App.togglePosition('${C.esc(p.id)}')">
+              <span class="position-main">
+                <span class="position-name">${C.esc(p.name || p.isin)}</span>
+                <span class="position-weight-text">${weightText} % ${I.tr('de la cartera')}</span>
+              </span>
+              <span class="position-right">
+                <span class="position-value">${fmtMoney(p.marketValue)}</span>
+                <span class="position-pct ${up ? 'up' : 'down'}">${up ? '+' : ''}${String(pnlPct).replace('.', ',')} %</span>
+              </span>
+            </button>
+            <div class="position-weight-bar"><span style="width:${Math.max(weight > 0 ? 2 : 0, weight)}%;background:var(--primary)"></span></div>
+            ${expanded ? `<div class="position-detail">
+              <div class="position-detail-head">
+                <div class="position-detail-sub">${C.esc(String(p.type || '').toUpperCase())} · ${C.esc(p.isin || '')}</div>
+                <div class="position-detail-pnl" style="color:${colorVar(pnl)}">${signMoney(pnl)}</div>
+              </div>
+              <div class="pos-metrics">
+                <div class="pos-metric"><small>${I.tr('Cantidad')}</small><b>${C.esc(String(p.quantity))}</b></div>
+                <div class="pos-metric"><small>${I.tr('Precio medio')}</small><b>${fmtMoney(p.averageBuyIn)}</b></div>
+                <div class="pos-metric"><small>${I.tr('Precio actual')}</small><b>${fmtMoney(p.price)}</b></div>
+                <div class="pos-metric"><small>${I.tr('Invertido')}</small><b>${fmtMoney(p.invested)}</b></div>
+              </div>
             </div>` : ''}
-          </div>` : ''}
-        </div>`;
-      });
-      html += `</div>`;
-      if (ui.expandedPositionId && positions.some(p => p.id === ui.expandedPositionId)) {
-        html += `<div class="group-focus-backdrop" onclick="App.collapsePosition()"></div>`;
+          </div>`;
+        });
+        html += `</div>`;
+        if (ui.expandedPositionId && positions.some(p => p.id === ui.expandedPositionId)) {
+          html += `<div class="group-focus-backdrop" onclick="App.collapsePosition()"></div>`;
+        }
+      }
+    } else {
+      const perf = C.investmentMonthPerformance(state, invMonth);
+      html += `<div class="move-month-nav inv-movements-nav">
+        <button type="button" class="move-month-btn" aria-label="${I.tr('Anterior')}" onclick="App.shiftInvMonth(-1)">${icon('back')}</button>
+        <b>${C.esc(monthLabel(invMonth))}</b>
+        <button type="button" class="move-month-btn" aria-label="${I.tr('Siguiente')}" onclick="App.shiftInvMonth(1)">${icon('chevron')}</button>
+      </div>`;
+      html += `<button type="button" class="home-summary move-summary inv-month-summary" aria-label="${I.tr('Ver detalle')}" onclick="App.openInvestmentMonthModal()">
+        <div class="home-summary-item"><span>${I.tr('Invertido')}</span><b>${fmtMoney(perf.invested)}</b></div>
+        <div class="home-summary-item"><span>${I.tr('Vendido')}</span><b>${fmtMoney(perf.sold)}</b></div>
+        <div class="home-summary-item"><span>${I.tr('Resultado')}</span><b style="color:${colorVar(perf.result)}">${signMoney(perf.result)}</b></div>
+      </button>`;
+      html += `<div class="move-filter-row"><div class="move-tabs">
+        ${[['all', 'Todos'], ['interest', 'Intereses'], ['purchase', 'Compras'], ['sale', 'Ventas']].map(([k, l]) =>
+          `<button type="button" class="move-tab ${ui.invFilter === k ? 'active' : ''}" onclick="App.setInvFilter('${k}')">${I.tr(l)}</button>`).join('')}
+      </div></div>`;
+      if (!invTxs.length) {
+        html += `<div class="move-empty">${allInvTxs.length ? I.tr('No hay movimientos con este filtro.') : I.tr('Sin movimientos de inversión todavía.')}</div>`;
+      } else {
+        html += renderMovementsListHtml(invTxs, null, true);
       }
     }
-
-    const perf = C.investmentMonthPerformance(state, invMonth);
-    html += `<div class="home-section-head"><h2>${I.tr('Movimientos')}</h2></div>`;
-    html += `<div class="move-month-nav">
-      <button type="button" class="move-month-btn" aria-label="${I.tr('Anterior')}" onclick="App.shiftInvMonth(-1)">${icon('back')}</button>
-      <b>${C.esc(monthLabel(invMonth))}</b>
-      <button type="button" class="move-month-btn" aria-label="${I.tr('Siguiente')}" onclick="App.shiftInvMonth(1)">${icon('chevron')}</button>
-    </div>`;
-    html += `<button type="button" class="home-summary move-summary inv-month-summary" aria-label="${I.tr('Ver detalle')}" onclick="App.openInvestmentMonthModal()">
-      <div class="home-summary-item"><span>${I.tr('Invertido')}</span><b>${fmtMoney(perf.invested)}</b></div>
-      <div class="home-summary-item"><span>${I.tr('Vendido')}</span><b>${fmtMoney(perf.sold)}</b></div>
-      <div class="home-summary-item"><span>${I.tr('Resultado')}</span><b style="color:${colorVar(perf.result)}">${signMoney(perf.result)}</b></div>
-    </button>`;
-    html += `<div class="move-filter-row"><div class="move-tabs">
-      ${[['all', 'Todos'], ['interest', 'Intereses'], ['purchase', 'Compras'], ['sale', 'Ventas']].map(([k, l]) =>
-        `<button type="button" class="move-tab ${ui.invFilter === k ? 'active' : ''}" onclick="App.setInvFilter('${k}')">${I.tr(l)}</button>`).join('')}
-    </div></div>`;
-    if (!invTxs.length) {
-      html += `<div class="move-empty">${allInvTxs.length ? I.tr('No hay movimientos con este filtro.') : I.tr('Sin movimientos de inversión todavía.')}</div>`;
-    } else {
-      html += renderMovementsListHtml(invTxs, null, true);
-    }
     return html;
+  }
+  function setInvTab(tab) {
+    ui.invTab = tab === 'movements' ? 'movements' : 'positions';
+    ui.expandedPositionId = null;
+    renderApp();
   }
   function togglePosition(id) {
     if (!id) return;
@@ -1898,7 +1912,7 @@
       <div class="settings-section-title">${I.tr('Más')}</div>
       <div class="settings-list">
         ${row('calculators', icon('calculator'), I.tr('Calculadoras'), I.tr('Hipoteca y ahorro'))}
-        ${row('about', icon('info'), I.tr('Registro y acerca de'), `${I.tr('Actividad')} · ${I.tr('Versión')} ${C.esc(info.version || '1.6.9')}`)}
+        ${row('about', icon('info'), I.tr('Registro y acerca de'), `${I.tr('Actividad')} · ${I.tr('Versión')} ${C.esc(info.version || '1.7.6')}`)}
       </div>
     </div>`;
   }
@@ -2189,7 +2203,7 @@
         </div>
         <div class="settings-section-title">${I.tr('Acerca de')}</div>
         <div class="settings-list">
-          <div class="settings-kv-row"><span>${I.tr('Versión')}</span><b>Securo Local ${C.esc(info.version || '1.6.9')}</b></div>
+          <div class="settings-kv-row"><span>${I.tr('Versión')}</span><b>Securo Local ${C.esc(info.version || '1.7.6')}</b></div>
           <div class="settings-kv-row"><span>${I.tr('Almacenamiento')}</span><b>${I.tr('Solo en este dispositivo')}</b></div>
           <div class="settings-kv-row"><span>${I.tr('Banco')}</span><b>Enable Banking (PSD2)</b></div>
           <div class="settings-kv-row"><span>${I.tr('Licencia')}</span><b>AGPL-3.0</b></div>
@@ -3930,7 +3944,7 @@
     dailyAddExpense, openCashExpense,
     openMortgageCalc, calcMortgage, openSavingsCalc, calcSavings, setLanguage,
     openTrConfigModal, saveTrConfig, syncTradeRepublic, disconnectTr, openLog, copyLog, clearLog,
-    shiftInvMonth, setInvFilter, openInvestmentMonthModal, togglePosition, collapsePosition, toggleGoal, collapseGoal
+    shiftInvMonth, setInvFilter, setInvTab, openInvestmentMonthModal, togglePosition, collapsePosition, toggleGoal, collapseGoal
   };
   window.App = App;
   // alias para los botones con onclick="App.closeModal()"

@@ -7,6 +7,7 @@
     <string name="widget_cash_subtitle">Toca para añadir</string>
     <string name="widget_daily_label">Securo · Disponible hoy</string>
     <string name="widget_daily_description">Muestra lo que puedes gastar hoy; al pulsar abre gasto en efectivo</string>
-    <string name="widget_daily_title">DISPONIBLE HOY</string>
+    <string name="widget_daily_title">Disponible hoy</string>
+    <string name="widget_daily_suffix">/ día</string>
     <string name="widget_daily_hint">Toca para gastar en efectivo</string>
 </resources>

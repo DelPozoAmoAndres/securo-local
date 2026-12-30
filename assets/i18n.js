@@ -425,7 +425,7 @@
     'Compras − ventas e intereses del mes. Positivo: dinero que has metido en inversiones; negativo: dinero que has sacado.': 'Purchases − sales and interest for the month. Positive: money you put into investments; negative: money you took out.',
     'Inversión neta aportada este mes': 'Net invested this month', 'Inversión neta retirada este mes': 'Net withdrawn from investments this month',
     'Movimientos de inversión': 'Investment transactions', 'Sin movimientos de inversión todavía.': 'No investment transactions yet.',
-    'Sin posiciones sincronizadas todavía.': 'No positions synced yet.',
+    'Sin posiciones sincronizadas todavía.': 'No positions synced yet.', 'posición': 'position', 'posiciones': 'positions', 'de la cartera': 'of portfolio',
     'Total invertido': 'Total invested', 'Total vendido': 'Total sold', 'Diferencia': 'Difference',
     'Ganancia / pérdida realizada': 'Realized gain / loss', 'Ganancia / pérdida del mes': 'Gain / loss this month',
     'Resultado del mes': 'Monthly result',

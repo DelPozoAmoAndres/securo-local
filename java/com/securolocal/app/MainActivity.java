@@ -771,6 +771,10 @@ public class MainActivity extends Activity {
         public void setStatusBarTheme(final boolean dark) {
             runOnUiThread(() -> {
                 try {
+                    getSharedPreferences(WidgetTheme.PREFS, MODE_PRIVATE).edit()
+                            .putBoolean(WidgetTheme.KEY_DARK, dark).apply();
+                    DailyWidgetProvider.updateAll(MainActivity.this);
+                    CashWidgetProvider.updateAll(MainActivity.this);
                     android.view.Window window = getWindow();
                     int bg = dark ? 0xFF080808 : 0xFFFBFCFB;
                     window.setStatusBarColor(bg);

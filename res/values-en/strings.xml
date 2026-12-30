@@ -7,6 +7,7 @@
     <string name="widget_cash_subtitle">Tap to add</string>
     <string name="widget_daily_label">Securo · Available today</string>
     <string name="widget_daily_description">Shows how much you can spend today; tap to log a cash expense</string>
-    <string name="widget_daily_title">AVAILABLE TODAY</string>
+    <string name="widget_daily_title">Available today</string>
+    <string name="widget_daily_suffix">/ day</string>
     <string name="widget_daily_hint">Tap to log a cash expense</string>
 </resources>
