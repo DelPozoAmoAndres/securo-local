@@ -955,3 +955,5 @@ html[data-theme="dark"] .sheet:not(.sheet-full) .modal-action-bar .group-action-
 }
 
 .settings-row-value.income { color: var(--income); }
+.home-ledger-row-plain { cursor: default; }
+.home-ledger-amount { font-size: 13px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text); }

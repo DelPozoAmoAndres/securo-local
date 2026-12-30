@@ -720,26 +720,51 @@
       </button>`;
     }
 
-    // Presupuestos como ledger sin contenedor
-    if (budgets.length) {
-      html += `<div class="home-section-head"><h2>${I.tr('Presupuestos')}</h2><button type="button" class="home-link-btn" onclick="App.go('budgets')">${I.tr('Ver todos')}</button></div>
+    // Gastos por categoría: con presupuesto muestra gasto/límite y %; sin presupuesto solo el gasto
+    const budgetByCat = {};
+    budgets.forEach(b => { budgetByCat[b.categoryId] = b; });
+    const budgetRows = budgets.map(b => ({ cat: catOf(b.categoryId), spent: b.spent, budget: b }));
+    const extraRows = [];
+    Object.keys(sum.byCategory || {}).forEach(cid => {
+      if (budgetByCat[cid]) return;
+      const spent = Number(sum.byCategory[cid]) || 0;
+      if (!spent) return;
+      extraRows.push({ cat: catOf(cid), spent, budget: null });
+    });
+    extraRows.sort((a, b) => Number(b.spent || 0) - Number(a.spent || 0));
+    const catRows = budgetRows.concat(extraRows);
+    if (catRows.length) {
+      html += `<div class="home-section-head"><h2>${I.tr('Gastos por categoría')}</h2></div>
       <div class="home-ledger">`;
-      budgets.slice(0, 3).forEach(b => {
-        const cat = catOf(b.categoryId);
-        const over = b.pct >= 100;
-        const warn = !over && b.pct >= 80;
-        const pctColor = over ? 'var(--danger)' : warn ? 'var(--warn)' : 'var(--muted)';
-        const barColor = over ? 'var(--danger)' : warn ? 'var(--warn)' : 'var(--primary)';
-        html += `<button type="button" class="home-ledger-row" onclick="App.openBudgetModal('${b.id}')">
-          <div class="home-ledger-top">
-            <div class="home-ledger-name-wrap">
-              <span class="home-cat-ico">${catIcon(cat, 18)}</span>
-              <div><div class="home-ledger-name">${C.esc(I.catName(cat))}</div><div class="home-ledger-sub">${fmtMoney(b.spent)} / ${fmtMoney(b.limit)}</div></div>
+      catRows.slice(0, 4).forEach(item => {
+        const cat = item.cat;
+        const b = item.budget;
+        if (b) {
+          const over = b.pct >= 100;
+          const warn = !over && b.pct >= 80;
+          const pctColor = over ? 'var(--danger)' : warn ? 'var(--warn)' : 'var(--muted)';
+          const barColor = over ? 'var(--danger)' : warn ? 'var(--warn)' : 'var(--primary)';
+          html += `<button type="button" class="home-ledger-row" onclick="App.openBudgetModal('${b.id}')">
+            <div class="home-ledger-top">
+              <div class="home-ledger-name-wrap">
+                <span class="home-cat-ico">${catIcon(cat, 18)}</span>
+                <div><div class="home-ledger-name">${C.esc(I.catName(cat))}</div><div class="home-ledger-sub">${fmtMoney(b.spent)} / ${fmtMoney(b.limit)}</div></div>
+              </div>
+              <span class="home-ledger-pct" style="color:${pctColor}">${Math.round(b.pct)}%</span>
             </div>
-            <span class="home-ledger-pct" style="color:${pctColor}">${Math.round(b.pct)}%</span>
-          </div>
-          <div class="home-ledger-bar"><span style="width:${Math.min(100, b.pct)}%;background:${barColor}"></span></div>
-        </button>`;
+            <div class="home-ledger-bar"><span style="width:${Math.min(100, b.pct)}%;background:${barColor}"></span></div>
+          </button>`;
+        } else {
+          html += `<div class="home-ledger-row home-ledger-row-plain">
+            <div class="home-ledger-top">
+              <div class="home-ledger-name-wrap">
+                <span class="home-cat-ico">${catIcon(cat, 18)}</span>
+                <div><div class="home-ledger-name">${C.esc(I.catName(cat))}</div></div>
+              </div>
+              <span class="home-ledger-amount">${fmtMoney(item.spent)}</span>
+            </div>
+          </div>`;
+        }
       });
       html += `</div>`;
     }
@@ -1873,7 +1898,7 @@
       <div class="settings-section-title">${I.tr('Más')}</div>
       <div class="settings-list">
         ${row('calculators', icon('calculator'), I.tr('Calculadoras'), I.tr('Hipoteca y ahorro'))}
-        ${row('about', icon('info'), I.tr('Registro y acerca de'), `${I.tr('Actividad')} · ${I.tr('Versión')} ${C.esc(info.version || '1.6.7')}`)}
+        ${row('about', icon('info'), I.tr('Registro y acerca de'), `${I.tr('Actividad')} · ${I.tr('Versión')} ${C.esc(info.version || '1.6.9')}`)}
       </div>
     </div>`;
   }
@@ -2164,7 +2189,7 @@
         </div>
         <div class="settings-section-title">${I.tr('Acerca de')}</div>
         <div class="settings-list">
-          <div class="settings-kv-row"><span>${I.tr('Versión')}</span><b>Securo Local ${C.esc(info.version || '1.6.7')}</b></div>
+          <div class="settings-kv-row"><span>${I.tr('Versión')}</span><b>Securo Local ${C.esc(info.version || '1.6.9')}</b></div>
           <div class="settings-kv-row"><span>${I.tr('Almacenamiento')}</span><b>${I.tr('Solo en este dispositivo')}</b></div>
           <div class="settings-kv-row"><span>${I.tr('Banco')}</span><b>Enable Banking (PSD2)</b></div>
           <div class="settings-kv-row"><span>${I.tr('Licencia')}</span><b>AGPL-3.0</b></div>
