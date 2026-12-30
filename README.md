@@ -4,8 +4,8 @@
 
 <p align="center">
   <a href="https://github.com/DelPozoAmoAndres/securo-local/releases"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white"></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-1.7.6-0f9d7a?style=for-the-badge">
-  <img alt="Local-first" src="https://img.shields.io/badge/local--first-no%20server-0b3d2e?style=for-the-badge">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.7.7-6c4df6?style=for-the-badge">
+  <img alt="Local-first" src="https://img.shields.io/badge/local--first-no%20server-080808?style=for-the-badge">
   <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=for-the-badge">
 </p>
 
@@ -23,36 +23,37 @@
 </p>
 
 <p align="center">
-  <img src="docs/preview.svg" alt="Securo Local preview" width="100%">
+  <img src="docs/screenshots/preview.png" alt="Securo Local preview" width="100%">
+</p>
+
+## 📸 Screenshots
+
+<p align="center">
+  <a href="docs/screenshots/home-light.png"><img src="docs/screenshots/home-light.png" width="23%" alt="Home light"></a>
+  <a href="docs/screenshots/home-dark.png"><img src="docs/screenshots/home-dark.png" width="23%" alt="Home dark"></a>
+  <a href="docs/screenshots/movimientos-light.png"><img src="docs/screenshots/movimientos-light.png" width="23%" alt="Transactions"></a>
+  <a href="docs/screenshots/inversiones-light.png"><img src="docs/screenshots/inversiones-light.png" width="23%" alt="Investments"></a>
 </p>
 
 ---
 
 ## ✨ What it does
 
-<table>
-<tr>
-<td valign="top" width="50%">
-
 ### 🔐 Privacy first
 - **No server, no accounts, no cloud.** Everything runs on your phone.
 - Vault encrypted with **AES-256-GCM** and a key derived from your PIN using **PBKDF2-SHA256** (250,000 iterations).
-- 6-digit PIN and auto-lock after 2 minutes in the background.
+- 6-digit PIN, redesigned light/dark unlock screen, auto-lock after 2 minutes in the background and a lock button always available in the header.
 - Optional **biometric unlock** (fingerprint/face, Android 9+) backed by an Android Keystore key that requires biometric confirmation; the PIN remains the fallback.
 - No ads, no analytics, no telemetry.
 - **Encrypted backups** (`.securobak`) and CSV export.
 
 ### 💸 Everyday finance
 - Checking, savings, credit card, cash and investment accounts.
-- Expenses, income and **transfers** between accounts.
-- Editable categories and automatic categorisation rules.
-- Monthly budgets per category with warning thresholds.
-- Savings goals with progress and monthly contribution estimates.
-- Automatic recurring transactions.
+- Expenses, income and **transfers** between accounts, with linked transfer groups.
+- Editable categories with line icons, automatic categorisation rules and recurring transactions.
+- Monthly budgets per category with warning thresholds and spending by category on Home.
+- Savings goals with contribution history and monthly contribution estimates.
 - Import **CSV, OFX and QFX** files (duplicates skipped).
-
-</td>
-<td valign="top" width="50%">
 
 ### 🏦 European banks (Enable Banking)
 - Read-only **PSD2 sync** with Spanish and European banks.
@@ -61,31 +62,33 @@
 - Honours each bank's maximum consent validity (e.g. 90 days for Trade Republic).
 - Extracts the **Bizum sender** from the counterparty data or the concept text.
 - Automatic detection of internal transfers and expandable **linked transfer groups**.
+- Bank sync status, errors and toasts translated in Spanish and English.
 
 ### 📈 Trade Republic & investments
 - **Direct, unofficial Trade Republic connector** (read-only): phone + PIN + confirmation in the Trade Republic app, ~24 h session, credentials and cookies encrypted on-device.
-- Reads the cash account and transactions with their real titles/subtitles (with sensible fallbacks when a description is missing). Sync is incremental: only new movements are downloaded after the first full sync.
-- **Investments tab**: portfolio positions with ISIN, type, quantity, average buy-in, current price, market value, invested amount and unrealized gain/loss.
-- **Monthly result**: compact card showing the month's gain/loss, with a tappable bottom sheet containing invested, sold, realized gain/loss, dividends and interest, portfolio change, official Trade Republic 1M performance and pending sell orders. Month navigation and filters (all / interest / purchases / sales) for investment transactions, grouped by date.
-- Automatic Trade Republic rules for purchases, sales, interest and dividends; investment categories are excluded from regular monthly income/expense, budgets and daily budget.
-- Home **Connected banks** counts Trade Republic as another connection and its **Sync** button syncs Trade Republic together with Enable Banking banks.
-- Use your own Trade Republic account at your own risk; Trade Republic has no official API and may change it at any time. Authenticator-code accounts are not supported. If you already had Trade Republic via Enable Banking, disconnect it to avoid duplicates.
+- Reads the cash account and transactions with their real titles/subtitles. Sync is incremental: only new movements are downloaded after the first full sync.
+- **Investments tabs**: **Positions** and **Movements** are separated under the portfolio summary. Positions show market value, return, portfolio weight and an expandable detail with ISIN, type, quantity, average buy-in and current price.
+- **Monthly result**: invested, sold, result, realised gain/loss, dividends and interest, portfolio change, official Trade Republic 1M performance and pending sell orders. Month navigation and filters (all / interest / purchases / sales) for investment transactions.
+- Automatic Trade Republic rules for purchases, sales, interest and dividends (including limit/stop orders, savings plans and Saveback); investment categories are excluded from regular monthly income/expense, budgets and daily budget.
+- Home counts Trade Republic as another connection and its **Sync** button syncs Trade Republic together with Enable Banking banks.
+- Use your own Trade Republic account at your own risk; Trade Republic has no official API and may change it at any time. Authenticator-code accounts are not supported.
 
 ### 🌾 Buckwheat-style daily budget
 - Set a total budget for a period (a month, a trip, a few days).
-- Automatically recalculates **how much you can spend today** live: remaining budget ÷ days left (including today). If you spend a lot today, the daily allowance goes down immediately for today and the coming days.
-- Analytics by day, average, highest day and categories.
+- Automatically recalculates **how much you can spend today** live: remaining budget ÷ days left (including today).
+- Daily band on Home, daily limit widget, and analytics by day, average, highest day and categories.
 
-### 🧮 Calculators and widget
+### 🎨 Interface and customisation
+- Minimal, card-free design: flat surfaces, hairline separators, black line icons and a single **purple primary colour** so it never blends with green income or red expense amounts.
+- **Light, dark and automatic theme** following the system, with the status bar icons and navigation bar adapted to the active theme.
+- Focus/blur pattern for groups, goals, bank blocks and positions; short bottom sheets for small forms and confirmations, and full-screen pages for longer forms.
+- **Spanish and English UI** (i18n), including Settings, widgets, toasts and sync progress.
+
+### 🧮 Calculators and widgets
 - **Mortgage calculator**: monthly payment, interest, deposit, purchase costs and upfront cash.
 - **Savings calculator**: time to goal, compound interest and required monthly contribution.
-- **Two home-screen widgets**: 1×1 «Securo · Gasto en efectivo» to log a cash expense, and «Securo · Disponible hoy» showing today's remaining daily budget. Tapping either opens the new expense form with the cash account preselected.
+- **Two home-screen widgets**: 1×1 **Cash** quick expense and 2×1 **Available today** daily budget, both with the current light/dark minimal style. Tapping either opens the new expense form with the cash account preselected.
 - Screenshots allowed with a toast notification (native detection on Android 14+).
-- **Spanish and English UI** (i18n) with a language selector on the PIN screen and in Settings; widget strings localised through Android resources.
-
-</td>
-</tr>
-</table>
 
 ### 🧾 Refunds and transfers, done right
 
@@ -119,8 +122,8 @@ Bank sync is **optional** and uses your own [Enable Banking](https://enablebanki
 
 3. Download the **`.pem`** private key file (it is shown only once) and copy the **Application ID**.
 4. In restricted mode, link your accounts from the Enable Banking control panel.
-5. In the app: **Settings → Bank → Configure Enable Banking**. Paste the Application ID and the `.pem` contents, then press **Test connection**.
-6. **Connect bank** → choose country and history → select your bank → authorise in the browser.
+5. In the app: **Settings → Banks & connections → Add** next to Enable Banking, open the Enable Banking row and paste the Application ID and `.pem` contents, then press **Test connection**.
+6. **Add** next to Enable Banking → search a bank (country and history) → select your bank → authorise in the browser.
 7. When the bank redirects to `https://localhost:8443/callback`, the app starts a local TLS server **only for the authorisation** on `127.0.0.1:8443`. Accept the certificate warning («Advanced → Proceed») or paste the callback URL manually into the app.
 
 ### Sync notes
@@ -178,10 +181,15 @@ The script automatically generates the following if missing:
 securo-local/
 ├── AndroidManifest.xml
 ├── build.sh                         # compiles resources, Java, dex, aligns and signs the APK
-├── docs/                            # README banner and preview
+├── docs/
+│   ├── banner.svg                   # README banner
+│   ├── logo.svg                     # Securo Local logo
+│   └── screenshots/                 # README screenshots (light/dark)
 ├── java/com/securolocal/app/
 │   ├── MainActivity.java            # isolated WebView, native bridge, local HTTPS callback, screenshots
 │   ├── CashWidgetProvider.java      # 1×1 cash expense widget
+│   ├── DailyWidgetProvider.java     # 2×1 available-today widget
+│   ├── WidgetTheme.java             # shared widget light/dark palette
 │   ├── ScreenCaptureHelper.java     # system screenshot detection (Android 14+)
 │   └── App.java
 ├── assets/

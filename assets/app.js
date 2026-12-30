@@ -1912,7 +1912,7 @@
       <div class="settings-section-title">${I.tr('Más')}</div>
       <div class="settings-list">
         ${row('calculators', icon('calculator'), I.tr('Calculadoras'), I.tr('Hipoteca y ahorro'))}
-        ${row('about', icon('info'), I.tr('Registro y acerca de'), `${I.tr('Actividad')} · ${I.tr('Versión')} ${C.esc(info.version || '1.7.6')}`)}
+        ${row('about', icon('info'), I.tr('Registro y acerca de'), `${I.tr('Actividad')} · ${I.tr('Versión')} ${C.esc(info.version || '1.7.7')}`)}
       </div>
     </div>`;
   }
@@ -2203,7 +2203,7 @@
         </div>
         <div class="settings-section-title">${I.tr('Acerca de')}</div>
         <div class="settings-list">
-          <div class="settings-kv-row"><span>${I.tr('Versión')}</span><b>Securo Local ${C.esc(info.version || '1.7.6')}</b></div>
+          <div class="settings-kv-row"><span>${I.tr('Versión')}</span><b>Securo Local ${C.esc(info.version || '1.7.7')}</b></div>
           <div class="settings-kv-row"><span>${I.tr('Almacenamiento')}</span><b>${I.tr('Solo en este dispositivo')}</b></div>
           <div class="settings-kv-row"><span>${I.tr('Banco')}</span><b>Enable Banking (PSD2)</b></div>
           <div class="settings-kv-row"><span>${I.tr('Licencia')}</span><b>AGPL-3.0</b></div>

@@ -1,44 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="Securo Local">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#06281f"/>
-      <stop offset="0.55" stop-color="#0b3d2e"/>
-      <stop offset="1" stop-color="#0f8f6d"/>
-    </linearGradient>
-    <linearGradient id="card" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0.05"/>
-    </linearGradient>
-  </defs>
-  <rect width="1200" height="320" rx="28" fill="url(#bg)"/>
-  <circle cx="1050" cy="40" r="170" fill="#ffffff" opacity="0.05"/>
-  <circle cx="1120" cy="280" r="120" fill="#34d399" opacity="0.12"/>
+  <rect width="1200" height="320" rx="28" fill="#080808"/>
+  <circle cx="1130" cy="20" r="160" fill="#6C4DF6" opacity="0.10"/>
   <g transform="translate(70 86)">
-    <rect width="148" height="148" rx="42" fill="#ffffff" opacity="0.10" stroke="#ffffff" stroke-opacity="0.18"/>
-    <rect x="30" y="46" width="88" height="16" rx="8" fill="#34d399"/>
-    <rect x="30" y="60" width="88" height="58" rx="14" fill="#ffffff"/>
-    <rect x="82" y="78" width="46" height="26" rx="12" fill="#0b3d2e"/>
-    <circle cx="94" cy="91" r="5" fill="#34d399"/>
+    <rect width="148" height="148" rx="42" fill="#6C4DF6"/>
+    <g transform="translate(30 30) scale(3.67)" fill="none" stroke="#FFFFFF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 7a2 2 0 0 1 2-2h13v4"/>
+      <path d="M3 7v10a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/>
+      <circle cx="16.5" cy="14" r="1.2" fill="#FFFFFF" stroke="none"/>
+    </g>
   </g>
   <text x="256" y="148" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="68" font-weight="800" fill="#ffffff" letter-spacing="-2">Securo Local</text>
-  <text x="258" y="196" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="25" fill="#d1fae5">Your finances, on your phone. No servers. No cloud.</text>
+  <text x="258" y="196" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="25" fill="#b9b9c4">Your finances, on your phone. No servers. No cloud.</text>
   <g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="700">
-    <rect x="258" y="224" width="120" height="34" rx="17" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.16"/>
-    <text x="318" y="246" text-anchor="middle" fill="#ffffff">Local-first</text>
-    <rect x="390" y="224" width="104" height="34" rx="17" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.16"/>
-    <text x="442" y="246" text-anchor="middle" fill="#ffffff">AES-256</text>
-    <rect x="506" y="224" width="196" height="34" rx="17" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.16"/>
-    <text x="604" y="246" text-anchor="middle" fill="#ffffff">Open Banking PSD2</text>
-    <rect x="714" y="224" width="126" height="34" rx="17" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.16"/>
-    <text x="777" y="246" text-anchor="middle" fill="#ffffff">No backend</text>
+    <rect x="258" y="224" width="120" height="34" rx="17" fill="#111111" stroke="#2a2a30"/>
+    <text x="318" y="246" text-anchor="middle" fill="#f2f2f2">Local-first</text>
+    <rect x="390" y="224" width="132" height="34" rx="17" fill="#111111" stroke="#2a2a30"/>
+    <text x="456" y="246" text-anchor="middle" fill="#f2f2f2">AES-256-GCM</text>
+    <rect x="534" y="224" width="196" height="34" rx="17" fill="#111111" stroke="#2a2a30"/>
+    <text x="632" y="246" text-anchor="middle" fill="#f2f2f2">Open Banking PSD2</text>
+    <rect x="742" y="224" width="112" height="34" rx="17" fill="#111111" stroke="#2a2a30"/>
+    <text x="798" y="246" text-anchor="middle" fill="#b9a7ff">Dark mode</text>
   </g>
-  <g transform="translate(900 60)">
-    <rect width="220" height="200" rx="28" fill="#ffffff" opacity="0.10" stroke="#ffffff" stroke-opacity="0.16"/>
-    <text x="24" y="44" font-family="system-ui, sans-serif" font-size="14" fill="#a7f3d0" font-weight="600">AVAILABLE TODAY</text>
-    <text x="24" y="92" font-family="system-ui, sans-serif" font-size="38" fill="#ffffff" font-weight="800">32,40 €</text>
-    <rect x="24" y="116" width="172" height="10" rx="5" fill="#ffffff" opacity="0.16"/>
-    <rect x="24" y="116" width="118" height="10" rx="5" fill="#34d399"/>
-    <text x="24" y="158" font-family="system-ui, sans-serif" font-size="13" fill="#d1fae5">Daily budget</text>
-    <text x="24" y="178" font-family="system-ui, sans-serif" font-size="13" fill="#a7f3d0">Buckwheat style</text>
+  <g transform="translate(900 64)">
+    <rect width="220" height="192" rx="28" fill="#111111" stroke="#26262c"/>
+    <text x="24" y="42" font-family="system-ui, sans-serif" font-size="13" fill="#9a9a9a" font-weight="700">Available today</text>
+    <text x="24" y="92" font-family="system-ui, sans-serif" font-size="38" fill="#f2f2f2" font-weight="800">27,80 €</text>
+    <text x="24" y="118" font-family="system-ui, sans-serif" font-size="12" fill="#9a9a9a">Tap to log a cash expense</text>
+    <rect x="24" y="140" width="28" height="4" rx="2" fill="#7A5AF8"/>
+    <rect x="24" y="162" width="172" height="4" rx="2" fill="#2a2a30"/>
+    <rect x="24" y="162" width="118" height="4" rx="2" fill="#7A5AF8"/>
   </g>
 </svg>
