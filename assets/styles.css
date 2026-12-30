@@ -714,3 +714,159 @@ button.settings-conn.settings-bank-block.focus-bank { padding: 14px 16px; }
 .settings-hero-value { display: block; font-size: 34px; font-weight: 800; letter-spacing: -.04em; margin-top: 4px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .settings-hero-sub { display: block; font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.45; }
 .settings-page .grid2 .field { margin-bottom: 16px; }
+
+/* ---------- Bottom sheets unificados ---------- */
+.modal-backdrop {
+  background: rgba(251, 252, 251, .62);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.sheet { padding: 18px 16px calc(22px + env(safe-area-inset-bottom)); }
+.sheet-grip { display: none; }
+.sheet-head { margin-bottom: 16px; align-items: center; }
+.sheet-head h2 { font-size: 24px; font-weight: 800; letter-spacing: -.035em; line-height: 1.1; }
+.sheet-head .icon-btn { width: 32px; height: 32px; padding: 0; border-radius: 0; border: 0; background: transparent; color: var(--text); }
+.sheet-head .icon-btn svg { width: 22px; height: 22px; }
+.sheet form { background: none; border: 0; border-radius: 0; padding: 0; }
+.sheet .card { background: none; border: 0; border-radius: 0; box-shadow: none; }
+.sheet .card + .card { margin-top: 14px; }
+.sheet .field { margin-bottom: 16px; }
+.sheet .field label { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+.sheet .input, .sheet .select, .sheet textarea.input {
+  border: 0; border-bottom: 1px solid #e8ebe8; border-radius: 0; background: transparent;
+  padding: 8px 0 10px; font-size: 16px; box-shadow: none;
+}
+.sheet .input:focus, .sheet .select:focus, .sheet textarea.input:focus {
+  border-color: transparent; border-bottom-color: var(--primary); box-shadow: none;
+}
+.sheet textarea.input { min-height: 110px; padding-top: 6px; border: 0; border-bottom: 1px solid #e8ebe8; }
+.sheet .input-amount { text-align: left; font-size: 36px; font-weight: 800; letter-spacing: -.04em; padding: 6px 0 10px; }
+.sheet .seg { background: none; border-radius: 0; padding: 0; gap: 20px; border-bottom: 1px solid #e8ebe8; }
+.sheet .seg button { position: relative; flex: 1; border: 0; background: none; border-radius: 0; padding: 10px 4px 12px; font-size: 13.5px; font-weight: 600; color: var(--muted); box-shadow: none; }
+.sheet .seg button.active, .sheet .seg button.active.expense, .sheet .seg button.active.income, .sheet .seg button.active.transfer { background: none; color: var(--text); font-weight: 700; box-shadow: none; }
+.sheet .seg button.active::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; width: 28px; height: 2px; border-radius: 2px; background: var(--primary); }
+.sheet .cat-opt { position: relative; border: 0; background: none; border-radius: 0; padding: 8px 4px 10px; color: var(--muted); }
+.sheet .cat-opt.active { border: 0; background: none; color: var(--primary-dark); font-weight: 700; }
+.sheet .cat-opt span.emoji { color: #101312; }
+.sheet .cat-opt.active span.emoji { color: var(--primary); }
+.sheet .cat-opt.active::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; width: 24px; height: 2px; border-radius: 2px; background: var(--primary); }
+.sheet .hint-box { background: none; border: 0; border-radius: 0; padding: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.sheet .hint-box.warn { color: #8a5a12; }
+.sheet .hint-box.danger { color: var(--expense); }
+.sheet .divider { background: #e8ebe8; margin: 14px 0; }
+.sheet .kv { padding: 9px 0; border-bottom: 1px solid #e8ebe8; font-size: 13.5px; }
+.sheet .kv:last-child { border-bottom: 0; }
+.sheet .btn { border: 0; }
+.sheet .btn-primary { background: var(--primary); color: #fff; }
+.sheet .btn-danger { background: transparent; color: var(--expense); }
+.sheet .btn:not(.btn-primary):not(.btn-danger) { background: transparent; color: var(--muted); }
+.sheet .form-actions { gap: 12px; margin-top: 12px; align-items: center; }
+.sheet .form-actions .btn { flex: 1; }
+.sheet .form-actions .btn:not(.btn-primary):not(.btn-danger),
+.sheet .form-actions .btn-danger { flex: 0 0 auto; padding-left: 10px; padding-right: 10px; }
+.sheet .search-box { background: none; border: 0; border-bottom: 1px solid #e8ebe8; border-radius: 0; padding: 0; }
+.sheet .search-box input { padding: 10px 0; }
+.sheet .group-pick-list { border: 0; border-radius: 0; background: none; padding: 0; margin-top: 10px; }
+.sheet .pick-row { border-bottom: 1px solid #e8ebe8; padding: 10px 0; }
+.sheet .pick-row:last-child { border-bottom: 0; }
+.sheet .pick-row.active { background: none; }
+.sheet .pick-check { width: 20px; height: 20px; border: 0; border-radius: 0; background: none; color: var(--primary); }
+.sheet .pick-check.on { background: none; border: 0; }
+.sheet .pick-check svg { width: 18px; height: 18px; }
+.sheet .account-filter-list { background: none; border: 0; border-radius: 0; padding: 0; }
+.sheet .account-filter-row { padding: 14px 0; border-bottom: 1px solid #e8ebe8; }
+.sheet .account-filter-row:last-child { border-bottom: 0; }
+.sheet .log-box { background: none; color: var(--text); border-radius: 0; padding: 0; font-size: 12px; line-height: 1.5; max-height: none; }
+.sheet .code { background: none; padding: 0; border-radius: 0; }
+.sheet .empty { padding: 18px 0; }
+/* Pantalla completa */
+.modal-backdrop.full-page { background: #fbfcfb; -webkit-backdrop-filter: none; backdrop-filter: none; align-items: stretch; }
+.sheet.sheet-full {
+  width: 100%; max-width: 620px; height: 100vh; height: 100dvh; max-height: none;
+  margin: 0 auto; border-radius: 0; padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+.sheet-full-head {
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 4px;
+  padding: calc(14px + env(safe-area-inset-top)) 0 12px; background: #fbfcfb;
+}
+.sheet-full-head h2 { flex: 1; min-width: 0; font-size: 24px; font-weight: 800; letter-spacing: -.035em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-full-back, .sheet-full-lock { width: 34px; height: 34px; flex-shrink: 0; border: 0; background: none; color: var(--text); display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.sheet-full-back { margin-left: -8px; }
+.sheet-full-lock { margin-right: -4px; }
+.sheet-full-back svg, .sheet-full-lock svg { width: 22px; height: 22px; }
+.sheet-full-back:active, .sheet-full-lock:active { opacity: .55; }
+.sheet.sheet-full .form-actions {
+  position: sticky; bottom: 0; z-index: 4; background: #fbfcfb;
+  padding: 12px 0 calc(10px + env(safe-area-inset-bottom)); margin-top: 14px;
+}
+.sheet .sync-spinner { border-color: #d7ded9; border-top-color: var(--primary); }
+.sheet-confirm .sheet-head { margin-bottom: 8px; }
+.sheet-confirm .card { padding: 0; }
+.sheet-confirm .card p { margin: 0; color: var(--muted); line-height: 1.5; }
+.sheet-confirm .form-actions { flex-direction: column; gap: 0; margin-top: 16px; }
+.sheet-confirm .form-actions .btn {
+  flex: none; width: 100%; border: 0; border-top: 1px solid #e8ebe8; border-radius: 0;
+  background: transparent; padding: 15px 8px;
+}
+.sheet-confirm .form-actions .btn:not(.btn-primary):not(.btn-danger) { color: var(--muted); font-weight: 600; }
+.sheet-confirm .form-actions .btn-primary { background: transparent; color: var(--primary-dark); }
+.sheet-confirm .form-actions .btn-danger { color: var(--expense); }
+/* ---------- Unificar blancos de sheets y barra inferior ---------- */
+.sheet { background: #fbfcfb; }
+.modal-backdrop.full-page { background: #fbfcfb; }
+.sheet-full-head { background: #fbfcfb; }
+.sheet.sheet-full.has-action-bar { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+.sheet-full .form-actions.group-action-bar,
+.sheet-full .modal-action-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 95;
+  display: block; width: 100%; margin: 0; padding: 0 0 env(safe-area-inset-bottom);
+  background: #fbfcfb; border-top: 1px solid #e8ebe8;
+}
+.sheet-full .group-action-inner { display: flex; width: 100%; max-width: 620px; margin: 0 auto; }
+.sheet-full .group-action-bar .group-action-btn { background: #fbfcfb; }
+/* ---------- Bloqueo de scroll del fondo con sheets abiertos ---------- */
+html.modal-open, body.modal-open { overflow: hidden; }
+body.modal-open #app-shell { touch-action: none; }
+.modal-backdrop { overscroll-behavior: contain; }
+.sheet { overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.sheet.sheet-full { overscroll-behavior-y: contain; }
+/* ---------- Selección de transacciones y categorías en sheets ---------- */
+.sheet .pick-row.active {
+  background: #edf4ef;
+  margin: 0 -12px;
+  padding-left: 12px;
+  padding-right: 12px;
+  width: calc(100% + 24px);
+}
+.sheet .cat-opt.active::after { content: none; display: none; }
+.sheet .cat-opt .emoji { width: 38px; height: 38px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.sheet .cat-opt.active .emoji { background: var(--primary-soft); color: var(--primary); }
+/* ---------- Varios asociados: lista completa y respiro bajo tabs ---------- */
+#tx-mode-seg { margin-bottom: 14px; }
+.sheet .group-pick-list { max-height: none; overflow: visible; }
+/* ---------- Bottom sheets cortas: borde, radio, grip y separación ---------- */
+.sheet:not(.sheet-full) {
+  padding-top: 10px;
+  border: 1px solid #e8ebe8;
+  border-bottom: 0;
+  box-shadow: 0 -10px 26px rgba(15, 23, 42, .07);
+}
+.sheet:not(.sheet-full) .sheet-grip {
+  display: block;
+  width: 40px; height: 4px; border-radius: 99px;
+  background: #d7ded9; margin: 2px auto 12px;
+}
+/* ---------- Acciones en navbar inferior para sheets cortas ---------- */
+.group-action-btn.primary { color: var(--primary-dark); }
+.group-action-btn.muted { color: var(--muted); }
+.sheet:not(.sheet-full).has-action-bar { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+.sheet .modal-action-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 95;
+  display: block; width: 100%; margin: 0; padding: 0 0 env(safe-area-inset-bottom);
+  background: #fbfcfb; border-top: 1px solid #e8ebe8;
+}
+.sheet .modal-action-bar .group-action-inner { display: flex; width: 100%; max-width: 620px; margin: 0 auto; }
+.sheet .modal-action-bar .group-action-btn { background: #fbfcfb; }
+.confirm-backdrop { z-index: 110; }
+.inv-move-row { padding-left: 0; }
